@@ -1,0 +1,334 @@
+import React, { useEffect, useState } from 'react';
+import { Calendar, ChevronLeft, ChevronRight, MapPin, Play, X } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
+import type { EventCategory, GalleryCategory, GalleryItem } from '../types';
+
+const EVENT_CATEGORIES: ('All' | EventCategory)[] = [
+  'All',
+  'Cultural Programs',
+  'Theatre Performances',
+  'Dance Performances',
+  'Music Events',
+  'Competitions',
+  'Special Celebrations',
+  'Workshops',
+];
+
+const GALLERY_CATEGORIES: ('All' | GalleryCategory)[] = [
+  'All',
+  'Performances',
+  'Rehearsals',
+  'Behind the Scenes',
+  'Events',
+  'Team Moments',
+  'Achievements',
+];
+
+export function EventsPage() {
+  const { lang, events } = useApp();
+  const [category, setCategory] = useState<'All' | EventCategory>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Upcoming' | 'Past'>('All');
+
+  const filtered = events.filter((ev) => {
+    if (category !== 'All' && ev.category !== category) return false;
+    if (statusFilter !== 'All' && ev.status !== statusFilter) return false;
+    return true;
+  });
+
+  return (
+    <div className="relative z-10">
+      <PageHeroBanner
+        kicker={lang === 'bn' ? 'অনুষ্ঠান ও আয়োজন' : 'Events & Programs'}
+        title={lang === 'bn' ? 'সাংস্কৃতিক অনুষ্ঠানসমূহ' : 'Cultural Events Calendar'}
+        subtitle={
+          lang === 'bn'
+            ? 'আসন্ন ও বিগত অনুষ্ঠানের তালিকা। যাচাইকৃত তথ্য অ্যাডমিন প্যানেল থেকে হালনাগাদ করা হয়।'
+            : 'Upcoming and past programs. Sample entries are clearly marked until confirmed dates are published.'
+        }
+      />
+
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-14 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-1.5">
+            {EVENT_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                  category === cat
+                    ? 'bg-[#641E32] text-[#F8F3E9] border-[#641E32]'
+                    : 'bg-[#FCF9F2] text-[#3D1425] border-[#7B1E13]/25 hover:border-[#641E32]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex bg-[#F3EAD7] p-1 rounded-md border border-[#7B1E13]/20 shrink-0 self-start">
+            {(['All', 'Upcoming', 'Past'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-[#FCF9F2] text-[#641E32] shadow-sm'
+                    : 'text-[#5A4A42] hover:text-[#3D1425]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="bg-[#FCF9F2]/95 border border-[#7B1E13]/20 rounded-sm p-12 text-center">
+            <p className="text-sm text-[#5A4A42]">
+              {lang === 'bn'
+                ? 'এই বিভাগে বর্তমানে কোনো অনুষ্ঠান তালিকাভুক্ত নেই।'
+                : 'No events match your current filter.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filtered.map((ev) => (
+              <article
+                key={ev.id}
+                className="bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden flex flex-col"
+              >
+                <div className="aspect-[4/3] bg-[#3D1425] overflow-hidden">
+                  <SafeImage
+                    src={ev.imageUrl}
+                    alt={ev.titleEn}
+                    className="w-full h-full object-cover"
+                    fallbackTitle={ev.titleEn}
+                  />
+                </div>
+                <div className="p-6 flex-1 flex flex-col">
+                  <p className="text-xs text-[#7B1E13] mb-2">
+                    <span>{ev.category}</span>
+                    <span className="mx-1.5" aria-hidden="true">·</span>
+                    <span>{ev.status}</span>
+                    {ev.isSample ? (
+                      <>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        <span className="italic font-medium">Sample Entry</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <h2 className="text-xl font-serif-display font-semibold text-[#202020] mb-2">
+                    {lang === 'bn' ? ev.titleBn : ev.titleEn}
+                  </h2>
+                  <div className="space-y-1 text-xs text-[#5A4A42] mb-4">
+                    <p className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#C6A15B]" />
+                      {ev.dateLabel}
+                    </p>
+                    {ev.venue ? (
+                      <p className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#C6A15B]" />
+                        {ev.venue}
+                      </p>
+                    ) : null}
+                  </div>
+                  <p className="text-sm text-[#4A3B35] leading-relaxed flex-1">
+                    {lang === 'bn' ? ev.descriptionBn : ev.descriptionEn}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function GalleryPage() {
+  const { lang, gallery } = useApp();
+  const [category, setCategory] = useState<'All' | GalleryCategory>('All');
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const filtered = gallery.filter((item) => category === 'All' || item.category === category);
+
+  const currentItem: GalleryItem | null =
+    lightboxIndex !== null ? filtered[lightboxIndex] ?? null : null;
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % filtered.length));
+      }
+      if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + filtered.length) % filtered.length
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIndex, filtered.length]);
+
+  return (
+    <div className="relative z-10">
+      <PageHeroBanner
+        kicker={lang === 'bn' ? 'দৃশ্যপট ও স্মৃতি' : 'Gallery'}
+        title={lang === 'bn' ? 'আলোকচিত্র ও ভিডিও গ্যালারি' : 'Photo & Video Archive'}
+        subtitle={
+          lang === 'bn'
+            ? 'বর্তমান চিত্রগুলো ডেমো প্রদর্শনের জন্য। অ্যাডমিন প্যানেল থেকে ক্লাবের প্রকৃত ছবি ও ভিডিও যুক্ত করুন।'
+            : 'Demonstration visuals are clearly labeled until verified Avilash event photographs are uploaded via the Admin Panel.'
+        }
+      />
+
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-14 space-y-8">
+        <div className="flex flex-wrap justify-center gap-2">
+          {GALLERY_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => {
+                setCategory(cat);
+                setLightboxIndex(null);
+              }}
+              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md border transition-colors cursor-pointer ${
+                category === cat
+                  ? 'bg-[#641E32] text-[#F8F3E9] border-[#641E32]'
+                  : 'bg-[#FCF9F2] text-[#3D1425] border-[#7B1E13]/25 hover:border-[#641E32]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {filtered.length === 0 ? (
+          <p className="text-center text-sm text-[#5A4A42] py-12 bg-[#FCF9F2] border border-[#7B1E13]/20 rounded-sm">
+            {lang === 'bn' ? 'এই বিভাগে কোনো ছবি বা ভিডিও নেই।' : 'No media items in this category yet.'}
+          </p>
+        ) : (
+          <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
+            {filtered.map((item, idx) => (
+              <figure
+                key={item.id}
+                className="break-inside-avoid bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(idx)}
+                  className="w-full text-left block group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B]"
+                  aria-label={`Open ${item.titleEn} in fullscreen`}
+                >
+                  <div className="relative bg-[#3D1425] overflow-hidden">
+                    {item.mediaType === 'video' ? (
+                      <div className="aspect-video flex flex-col items-center justify-center bg-[#2A0E19] text-[#F8F3E9] p-6">
+                        <Play className="w-10 h-10 text-[#C6A15B] mb-2" />
+                        <span className="text-xs text-[#F3EAD7]">Video Entry</span>
+                      </div>
+                    ) : (
+                      <SafeImage
+                        src={item.mediaUrl}
+                        alt={item.titleEn}
+                        className="w-full h-auto object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                        fallbackTitle={item.titleEn}
+                      />
+                    )}
+                  </div>
+                  <figcaption className="p-4">
+                    <p className="text-[11px] text-[#7B1E13] mb-1">
+                      {item.category}
+                      {item.isSample ? ' · Demo Image' : ''}
+                    </p>
+                    <p className="text-sm font-serif-display font-semibold text-[#202020]">
+                      {lang === 'bn' ? item.titleBn : item.titleEn}
+                    </p>
+                  </figcaption>
+                </button>
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Fullscreen Lightbox */}
+      {currentItem && lightboxIndex !== null ? (
+        <div
+          className="fixed inset-0 z-50 bg-[#14070C]/95 flex flex-col items-center justify-center p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gallery Lightbox"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            className="absolute top-4 right-4 p-2.5 text-[#F8F3E9] bg-[#641E32]/80 hover:bg-[#641E32] rounded-md cursor-pointer"
+            aria-label="Close lightbox"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {filtered.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIndex((lightboxIndex - 1 + filtered.length) % filtered.length)
+                }
+                className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 p-2.5 text-[#F8F3E9] bg-[#641E32]/75 hover:bg-[#641E32] rounded-md cursor-pointer"
+                aria-label="Previous item"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setLightboxIndex((lightboxIndex + 1) % filtered.length)}
+                className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 p-2.5 text-[#F8F3E9] bg-[#641E32]/75 hover:bg-[#641E32] rounded-md cursor-pointer"
+                aria-label="Next item"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          ) : null}
+
+          <div className="max-w-5xl w-full flex flex-col items-center">
+            {currentItem.mediaType === 'video' ? (
+              <div className="w-full max-w-3xl aspect-video bg-black rounded overflow-hidden">
+                <iframe
+                  src={currentItem.mediaUrl}
+                  title={currentItem.titleEn}
+                  className="w-full h-full"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <SafeImage
+                src={currentItem.mediaUrl}
+                alt={currentItem.titleEn}
+                className="max-h-[74vh] w-auto max-w-full object-contain rounded-sm border border-[#C6A15B]/35"
+                fallbackTitle={currentItem.titleEn}
+              />
+            )}
+            <div className="mt-5 text-center max-w-2xl">
+              <p className="text-xs text-[#C6A15B] mb-1">
+                {currentItem.category}
+                {currentItem.isSample ? ' · Temporary Demonstration Visual' : ''}
+              </p>
+              <h3 className="text-lg font-serif-display font-semibold text-[#F8F3E9]">
+                {lang === 'bn' ? currentItem.titleBn : currentItem.titleEn}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#F3EAD7]/85 mt-1">
+                {lang === 'bn' ? currentItem.captionBn : currentItem.captionEn}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

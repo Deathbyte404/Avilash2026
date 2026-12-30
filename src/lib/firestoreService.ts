@@ -1,0 +1,455 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+} from './firebase';
+import {
+  DEFAULT_SITE_CONTENT,
+  INITIAL_SAMPLE_ACHIEVEMENTS,
+  INITIAL_SAMPLE_EVENTS,
+  INITIAL_SAMPLE_GALLERY,
+  INITIAL_SAMPLE_NOTICES,
+  INITIAL_TEAM_PLACEHOLDERS,
+} from '../data/seedData';
+import type {
+  AchievementItem,
+  AdminUser,
+  ClubMember,
+  ContactMessage,
+  CulturalEvent,
+  GalleryItem,
+  MembershipApplication,
+  NoticeItem,
+  SiteContent,
+  TeamProfile,
+} from '../types';
+
+function makeDocId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now()}-${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+// ---- Site Content ----
+export async function fetchSiteContent(): Promise<SiteContent> {
+  const path = 'siteContent/main';
+  try {
+    const snap = await getDoc(doc(db, 'siteContent', 'main'));
+    if (snap.exists()) {
+      return { ...DEFAULT_SITE_CONTENT, ...(snap.data() as Partial<SiteContent>) };
+    }
+    return DEFAULT_SITE_CONTENT;
+  } catch (error) {
+    console.warn('Using default site content (document not yet published):', error);
+    return DEFAULT_SITE_CONTENT;
+  }
+}
+
+export async function saveSiteContent(content: SiteContent, uid: string): Promise<void> {
+  const path = 'siteContent/main';
+  try {
+    await setDoc(doc(db, 'siteContent', 'main'), {
+      ...content,
+      updatedAt: serverTimestamp(),
+      updatedBy: uid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---- Public Collection Queries (strictly where published == true for public) ----
+export async function fetchPublishedEvents(): Promise<CulturalEvent[]> {
+  try {
+    const q = query(collection(db, 'events'), where('published', '==', true), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CulturalEvent, 'id'>) }));
+  } catch (error) {
+    console.warn('Events fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedGallery(): Promise<GalleryItem[]> {
+  try {
+    const q = query(collection(db, 'gallery'), where('published', '==', true), limit(60));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GalleryItem, 'id'>) }));
+  } catch (error) {
+    console.warn('Gallery fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedNotices(): Promise<NoticeItem[]> {
+  try {
+    const q = query(collection(db, 'notices'), where('published', '==', true), limit(50));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NoticeItem, 'id'>) }));
+    return items.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  } catch (error) {
+    console.warn('Notices fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedTeam(): Promise<TeamProfile[]> {
+  try {
+    const q = query(collection(db, 'team'), where('published', '==', true), limit(60));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeamProfile, 'id'>) }));
+    return items.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
+  } catch (error) {
+    console.warn('Team fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedAchievements(): Promise<AchievementItem[]> {
+  try {
+    const q = query(collection(db, 'achievements'), where('published', '==', true), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AchievementItem, 'id'>) }));
+  } catch (error) {
+    console.warn('Achievements fallback:', error);
+    return [];
+  }
+}
+
+// ---- Public Membership Application Submission ----
+export async function submitMembershipApplication(
+  payload: Omit<MembershipApplication, 'id' | 'status' | 'adminNotes' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = makeDocId('app');
+  const path = `applications/${id}`;
+  try {
+    await setDoc(doc(db, 'applications', id), {
+      referenceNumber: payload.referenceNumber,
+      fullName: payload.fullName.trim(),
+      studentId: payload.studentId.trim(),
+      studentClass: payload.studentClass.trim(),
+      section: payload.section.trim(),
+      contactNumber: payload.contactNumber.trim(),
+      email: payload.email.trim(),
+      interests: payload.interests.slice(0, 10),
+      preferredDepartment: payload.preferredDepartment.trim(),
+      hasParticipated: Boolean(payload.hasParticipated),
+      experienceDetails: payload.experienceDetails.trim(),
+      motivation: payload.motivation.trim(),
+      skillsToDevelop: payload.skillsToDevelop.trim(),
+      consentAccepted: true,
+      guardianConsentConfirmed: true,
+      status: 'pending',
+      adminNotes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// ---- Public Contact Message Submission ----
+export async function submitContactMessage(
+  payload: Pick<ContactMessage, 'senderName' | 'senderEmail' | 'subject' | 'message'>
+): Promise<string> {
+  const id = makeDocId('msg');
+  const path = `contactMessages/${id}`;
+  try {
+    await setDoc(doc(db, 'contactMessages', id), {
+      senderName: payload.senderName.trim(),
+      senderEmail: payload.senderEmail.trim(),
+      subject: payload.subject.trim(),
+      message: payload.message.trim(),
+      status: 'new',
+      createdAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// ---- Admin Role Verification ----
+export async function fetchAdminRecord(uid: string): Promise<AdminUser | null> {
+  const path = `admins/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'admins', uid));
+    if (!snap.exists()) return null;
+    return { id: snap.id, ...(snap.data() as Omit<AdminUser, 'id'>) };
+  } catch (error) {
+    console.warn('Admin record lookup failed:', error);
+    return null;
+  }
+}
+
+export async function listAdmins(): Promise<AdminUser[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'admins'), limit(50)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminUser, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'admins');
+  }
+}
+
+export async function addAdminRecord(
+  uid: string,
+  email: string,
+  displayName: string,
+  role: 'owner' | 'admin',
+  addedByUid: string
+): Promise<void> {
+  const safeUid = uid.trim();
+  try {
+    await setDoc(doc(db, 'admins', safeUid), {
+      uid: safeUid,
+      email: email.trim(),
+      displayName: displayName.trim(),
+      role,
+      addedBy: addedByUid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `admins/${safeUid}`);
+  }
+}
+
+export async function updateAdminRecord(
+  uid: string,
+  displayName: string,
+  role: 'owner' | 'admin'
+): Promise<void> {
+  const safeUid = uid.trim();
+  try {
+    await updateDoc(doc(db, 'admins', safeUid), {
+      displayName: displayName.trim(),
+      role,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `admins/${safeUid}`);
+  }
+}
+
+export async function removeAdminRecord(uid: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'admins', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
+  }
+}
+
+// ---- Admin CRUD: Applications ----
+export async function listApplicationsAdmin(): Promise<MembershipApplication[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'applications'), limit(200)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MembershipApplication, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'applications');
+  }
+}
+
+export async function updateApplicationAdmin(
+  id: string,
+  status: 'pending' | 'approved' | 'rejected',
+  adminNotes: string
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'applications', id), {
+      status,
+      adminNotes: adminNotes.slice(0, 1500),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `applications/${id}`);
+  }
+}
+
+export async function deleteApplicationAdmin(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'applications', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `applications/${id}`);
+  }
+}
+
+// ---- Admin CRUD: Members ----
+export async function listMembersAdmin(): Promise<ClubMember[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'members'), limit(200)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClubMember, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'members');
+  }
+}
+
+export async function createMemberFromApplication(app: MembershipApplication): Promise<string> {
+  const id = makeDocId('mbr');
+  try {
+    await setDoc(doc(db, 'members', id), {
+      fullName: app.fullName,
+      studentId: app.studentId,
+      studentClass: app.studentClass,
+      section: app.section,
+      department: app.preferredDepartment,
+      contactNumber: app.contactNumber,
+      email: app.email,
+      applicationId: app.id,
+      joinedLabel: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+      active: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `members/${id}`);
+  }
+}
+
+export async function deleteMemberAdmin(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'members', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `members/${id}`);
+  }
+}
+
+// ---- Admin CRUD: Contact Messages ----
+export async function listContactMessagesAdmin(): Promise<ContactMessage[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'contactMessages'), limit(100)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ContactMessage, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'contactMessages');
+  }
+}
+
+export async function markContactMessageReviewed(id: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'contactMessages', id), { status: 'reviewed' });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `contactMessages/${id}`);
+  }
+}
+
+export async function deleteContactMessageAdmin(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'contactMessages', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `contactMessages/${id}`);
+  }
+}
+
+// ---- Admin Generic Content CRUD ----
+export async function listAllAdmin<T extends { id: string }>(colName: string): Promise<T[]> {
+  try {
+    const snap = await getDocs(query(collection(db, colName), limit(100)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<T, 'id'>) } as T));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, colName);
+  }
+}
+
+export async function upsertAdminDoc<T extends Record<string, unknown>>(
+  colName: string,
+  existingId: string | null,
+  data: T
+): Promise<string> {
+  const id = existingId || makeDocId(colName.slice(0, 3));
+  const path = `${colName}/${id}`;
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, colName, id), {
+        ...data,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, colName, id), {
+        ...data,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteAdminDoc(colName: string, id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, colName, id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${colName}/${id}`);
+  }
+}
+
+// ---- Explicit One-Click Seed Sample Content (Admin-Only, Guarded) ----
+export async function seedInitialContentToFirestore(uid: string): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+
+    batch.set(doc(db, 'siteContent', 'main'), {
+      ...DEFAULT_SITE_CONTENT,
+      updatedAt: serverTimestamp(),
+      updatedBy: uid,
+    });
+
+    INITIAL_SAMPLE_EVENTS.forEach((ev, idx) => {
+      batch.set(doc(db, 'events', `sample-event-${idx + 1}`), {
+        ...ev,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    INITIAL_SAMPLE_GALLERY.forEach((g, idx) => {
+      batch.set(doc(db, 'gallery', `sample-gallery-${idx + 1}`), {
+        ...g,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    INITIAL_SAMPLE_NOTICES.forEach((n, idx) => {
+      batch.set(doc(db, 'notices', `sample-notice-${idx + 1}`), {
+        ...n,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    INITIAL_TEAM_PLACEHOLDERS.forEach((t, idx) => {
+      batch.set(doc(db, 'team', `placeholder-team-${idx + 1}`), {
+        ...t,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    INITIAL_SAMPLE_ACHIEVEMENTS.forEach((a, idx) => {
+      batch.set(doc(db, 'achievements', `sample-achievement-${idx + 1}`), {
+        ...a,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'batch-seed');
+  }
+}

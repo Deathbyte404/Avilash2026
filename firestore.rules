@@ -1,0 +1,475 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isPrimaryAdmin() {
+      return isSignedIn() && request.auth.token.email == 'avilashest2026@avilash-admin.local';
+    }
+
+    // OWNER and ADMIN roles intentionally have identical, unrestricted permissions.
+    function isAdmin() {
+      return isSignedIn() && (
+        isPrimaryAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidAdmin(data) {
+      return isValidId(data.uid)
+        && isStr(data.email, 3, 180)
+        && isStr(data.displayName, 1, 120)
+        && data.role in ['owner', 'admin']
+        && isStr(data.addedBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return isStr(data.referenceNumber, 10, 24)
+        && data.referenceNumber.matches('^AVL-[0-9]{4}-[A-Z0-9]{4,8}$')
+        && isStr(data.fullName, 2, 120)
+        && isStr(data.studentId, 1, 40)
+        && isStr(data.studentClass, 1, 20)
+        && isStr(data.section, 1, 20)
+        && isStr(data.contactNumber, 7, 24)
+        && isOptStr(data.email, 180)
+        && data.interests is list
+        && data.interests.size() > 0
+        && data.interests.size() <= 10
+        && data.interests[0] is string
+        && isStr(data.preferredDepartment, 2, 80)
+        && data.hasParticipated is bool
+        && isOptStr(data.experienceDetails, 1200)
+        && isStr(data.motivation, 10, 1200)
+        && isStr(data.skillsToDevelop, 3, 600)
+        && data.consentAccepted is bool
+        && data.guardianConsentConfirmed is bool
+        && data.status in ['pending', 'approved', 'rejected']
+        && isOptStr(data.adminNotes, 1500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return isStr(data.fullName, 2, 120)
+        && isStr(data.studentId, 1, 40)
+        && isStr(data.studentClass, 1, 20)
+        && isStr(data.section, 1, 20)
+        && isStr(data.department, 2, 80)
+        && isStr(data.contactNumber, 7, 24)
+        && isOptStr(data.email, 180)
+        && isOptStr(data.applicationId, 128)
+        && isStr(data.joinedLabel, 2, 60)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return isStr(data.titleEn, 2, 160)
+        && isStr(data.titleBn, 2, 180)
+        && data.category in ['Cultural Programs', 'Theatre Performances', 'Dance Performances', 'Music Events', 'Competitions', 'Special Celebrations', 'Workshops']
+        && data.status in ['Upcoming', 'Past', 'Draft']
+        && isStr(data.dateLabel, 2, 80)
+        && isOptStr(data.venue, 160)
+        && isStr(data.descriptionEn, 5, 2000)
+        && isStr(data.descriptionBn, 5, 2000)
+        && isOptStr(data.imageUrl, 500)
+        && data.isSample is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return isStr(data.titleEn, 2, 140)
+        && isStr(data.titleBn, 2, 160)
+        && data.category in ['Performances', 'Rehearsals', 'Behind the Scenes', 'Events', 'Team Moments', 'Achievements']
+        && data.mediaType in ['image', 'video']
+        && isStr(data.mediaUrl, 4, 500)
+        && isOptStr(data.captionEn, 600)
+        && isOptStr(data.captionBn, 600)
+        && data.isSample is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return isStr(data.titleEn, 2, 180)
+        && isStr(data.titleBn, 2, 200)
+        && data.category in ['Membership', 'Audition', 'Event', 'Rehearsal', 'Important']
+        && isStr(data.dateLabel, 2, 60)
+        && isStr(data.bodyEn, 5, 3000)
+        && isStr(data.bodyBn, 5, 3000)
+        && isOptStr(data.attachmentUrl, 500)
+        && isOptStr(data.attachmentLabel, 120)
+        && data.pinned is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamProfile(data) {
+      return isStr(data.nameEn, 2, 120)
+        && isStr(data.nameBn, 2, 140)
+        && isStr(data.roleEn, 2, 120)
+        && isStr(data.roleBn, 2, 140)
+        && data.group in ['Authority', 'Advisors', 'Leadership', 'Coordinators', 'Executive']
+        && isOptStr(data.department, 100)
+        && isOptStr(data.bioEn, 800)
+        && isOptStr(data.bioBn, 800)
+        && isOptStr(data.photoUrl, 500)
+        && data.orderIndex is number
+        && data.isPlaceholder is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return isStr(data.titleEn, 2, 160)
+        && isStr(data.titleBn, 2, 180)
+        && data.category in ['Awards', 'Competitions', 'Theatre', 'School Events', 'Recognitions']
+        && isStr(data.dateLabel, 2, 60)
+        && isStr(data.descriptionEn, 5, 1500)
+        && isStr(data.descriptionBn, 5, 1500)
+        && isOptStr(data.imageUrl, 500)
+        && data.isSample is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteContent(data) {
+      return isStr(data.heroTitleEn, 2, 160)
+        && isStr(data.heroTitleBn, 2, 180)
+        && isStr(data.heroSubtitleBn, 2, 220)
+        && isStr(data.heroSubtitleEn, 2, 260)
+        && isOptStr(data.heroDescriptionEn, 600)
+        && isOptStr(data.heroDescriptionBn, 600)
+        && isOptStr(data.heroImageUrl, 500)
+        && isOptStr(data.welcomeHeadingBn, 140)
+        && isOptStr(data.welcomeHeadingEn, 140)
+        && isOptStr(data.welcomeBodyBn, 1000)
+        && isOptStr(data.welcomeBodyEn, 1000)
+        && isOptStr(data.storyBodyEn, 2000)
+        && isOptStr(data.storyBodyBn, 2000)
+        && isOptStr(data.visionEn, 1000)
+        && isOptStr(data.visionBn, 1000)
+        && isOptStr(data.missionEn, 1000)
+        && isOptStr(data.missionBn, 1000)
+        && isOptStr(data.pledgeBn, 400)
+        && isOptStr(data.pledgeEn, 400)
+        && isOptStr(data.ctaHeadingEn, 160)
+        && isOptStr(data.ctaSubtitleBn, 200)
+        && isOptStr(data.officialEmail, 180)
+        && isOptStr(data.officialPhone, 60)
+        && isOptStr(data.facebookUrl, 300)
+        && isOptStr(data.instagramUrl, 300)
+        && isOptStr(data.youtubeUrl, 300)
+        && isOptStr(data.addressEn, 240)
+        && isOptStr(data.addressBn, 240)
+        && data.updatedAt is timestamp
+        && isStr(data.updatedBy, 1, 128);
+    }
+
+    function isValidContactMessage(data) {
+      return isStr(data.senderName, 2, 120)
+        && isStr(data.senderEmail, 4, 180)
+        && isStr(data.subject, 2, 180)
+        && isStr(data.message, 5, 2000)
+        && data.status in ['new', 'reviewed']
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Security Rules ----
+
+    // 1. Admins Registry (OWNER and ADMIN have identical permissions)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdmin(incoming())
+        && incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
+        && incoming().uid == adminId
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdmin(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    // 2. Membership Applications (STRICT PII ISOLATION)
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(applicationId)
+        && isValidApplication(incoming())
+        && incoming().keys().hasAll([
+          'referenceNumber', 'fullName', 'studentId', 'studentClass', 'section',
+          'contactNumber', 'email', 'interests', 'preferredDepartment', 'hasParticipated',
+          'experienceDetails', 'motivation', 'skillsToDevelop', 'consentAccepted',
+          'guardianConsentConfirmed', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'referenceNumber', 'fullName', 'studentId', 'studentClass', 'section',
+          'contactNumber', 'email', 'interests', 'preferredDepartment', 'hasParticipated',
+          'experienceDetails', 'motivation', 'skillsToDevelop', 'consentAccepted',
+          'guardianConsentConfirmed', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().status == 'pending'
+        && incoming().adminNotes == ''
+        && incoming().consentAccepted == true
+        && incoming().guardianConsentConfirmed == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(applicationId)
+        && isAdmin()
+        && isValidApplication(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt'])
+        && incoming().referenceNumber == existing().referenceNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    // 3. Approved Club Members (STRICT PII ISOLATION)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(memberId)
+        && isAdmin()
+        && isValidMember(incoming())
+        && incoming().keys().hasAll([
+          'fullName', 'studentId', 'studentClass', 'section', 'department',
+          'contactNumber', 'email', 'applicationId', 'joinedLabel', 'active', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'fullName', 'studentId', 'studentClass', 'section', 'department',
+          'contactNumber', 'email', 'applicationId', 'joinedLabel', 'active', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isAdmin()
+        && isValidMember(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'studentClass', 'section', 'department', 'contactNumber', 'email', 'joinedLabel', 'active', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // 4. Cultural Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidEvent(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'status', 'dateLabel', 'venue',
+          'descriptionEn', 'descriptionBn', 'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'status', 'dateLabel', 'venue',
+          'descriptionEn', 'descriptionBn', 'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidEvent(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'status', 'dateLabel', 'venue',
+          'descriptionEn', 'descriptionBn', 'imageUrl', 'isSample', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // 5. Gallery Items
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(itemId)
+        && isAdmin()
+        && isValidGalleryItem(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl',
+          'captionEn', 'captionBn', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl',
+          'captionEn', 'captionBn', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isAdmin()
+        && isValidGalleryItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl',
+          'captionEn', 'captionBn', 'isSample', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 6. Notice Board
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(noticeId)
+        && isAdmin()
+        && isValidNotice(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'bodyEn', 'bodyBn',
+          'attachmentUrl', 'attachmentLabel', 'pinned', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'bodyEn', 'bodyBn',
+          'attachmentUrl', 'attachmentLabel', 'pinned', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(noticeId)
+        && isAdmin()
+        && isValidNotice(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'bodyEn', 'bodyBn',
+          'attachmentUrl', 'attachmentLabel', 'pinned', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(noticeId) && isAdmin();
+    }
+
+    // 7. Team Profiles
+    match /team/{profileId} {
+      allow get: if isValidId(profileId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(profileId)
+        && isAdmin()
+        && isValidTeamProfile(incoming())
+        && incoming().keys().hasAll([
+          'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
+          'bioEn', 'bioBn', 'photoUrl', 'orderIndex', 'isPlaceholder', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
+          'bioEn', 'bioBn', 'photoUrl', 'orderIndex', 'isPlaceholder', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(profileId)
+        && isAdmin()
+        && isValidTeamProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
+          'bioEn', 'bioBn', 'photoUrl', 'orderIndex', 'isPlaceholder', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    // 8. Achievements
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(achievementId)
+        && isAdmin()
+        && isValidAchievement(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
+          'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
+          'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(achievementId)
+        && isAdmin()
+        && isValidAchievement(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
+          'imageUrl', 'isSample', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(achievementId) && isAdmin();
+    }
+
+    // 9. Editable Website Content (CMS Singleton)
+    match /siteContent/{docId} {
+      allow get: if isValidId(docId);
+      allow create, update: if isValidId(docId)
+        && isAdmin()
+        && isValidSiteContent(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // 10. Contact Messages (STRICT PII ISOLATION)
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().keys().hasAll(['senderName', 'senderEmail', 'subject', 'message', 'status', 'createdAt'])
+        && incoming().keys().hasOnly(['senderName', 'senderEmail', 'subject', 'message', 'status', 'createdAt'])
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidContactMessage(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}

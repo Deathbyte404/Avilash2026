@@ -1,0 +1,419 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight,
+  BookOpen,
+  Drama,
+  Music,
+  Mic2,
+  Palette,
+  Presentation,
+  Sparkles,
+  Calendar,
+  Bell,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { CULTURAL_IMAGES, DEPARTMENTS } from '../data/seedData';
+import { RulebookDivider, SafeImage } from '../components/HeritageOrnament';
+
+const ACTIVITY_ITEMS = [
+  {
+    key: 'acting',
+    en: 'Acting & Theatre',
+    bn: 'অভিনয় ও নাটক',
+    descEn: 'Stage drama, dialogue craft, and expressive characterization.',
+    descBn: 'মঞ্চনাটক, সংলাপ ও চরিত্রায়নের সৃজনশীল চর্চা।',
+    Icon: Drama,
+    deptId: 'acting-theatre',
+  },
+  {
+    key: 'dance',
+    en: 'Dance',
+    bn: 'নৃত্যকলা',
+    descEn: 'Classical, folk, Rabindra-Nazrul, and group choreography.',
+    descBn: 'শাস্ত্রীয়, লোকনৃত্য ও সমবেত নৃত্য পরিবেশনা।',
+    Icon: Sparkles,
+    deptId: 'dance',
+  },
+  {
+    key: 'music',
+    en: 'Music & Singing',
+    bn: 'সংগীত ও গান',
+    descEn: 'Vocal harmonies, traditional songs, and classical instruments.',
+    descBn: 'কণ্ঠসংগীত, লোকগীতি ও বাদ্যযন্ত্র অনুশীলন।',
+    Icon: Music,
+    deptId: 'music',
+  },
+  {
+    key: 'recitation',
+    en: 'Recitation',
+    bn: 'আবৃত্তি',
+    descEn: 'Poetry recitation, pronunciation precision, and voice modulation.',
+    descBn: 'কবিতা আবৃত্তি, প্রমিত উচ্চারণ ও কণ্ঠশিল্প।',
+    Icon: Mic2,
+    deptId: 'recitation',
+  },
+  {
+    key: 'anchoring',
+    en: 'Anchoring & Presentation',
+    bn: 'উপস্থাপনা ও সঞ্চালনা',
+    descEn: 'Articulate stage hosting, scripting, and ceremony composure.',
+    descBn: 'মঞ্চ সঞ্চালনা, স্ক্রিপ্ট রচনা ও বাগ্মিতা।',
+    Icon: Presentation,
+    deptId: 'presentation-anchoring',
+  },
+  {
+    key: 'arts',
+    en: 'Creative Arts',
+    bn: 'চারুকলা ও সৃজনশীল শিল্প',
+    descEn: 'Alpona, stage backdrops, posters, and handcrafted props.',
+    descBn: 'আলপনা, মঞ্চসজ্জা, পোস্টার ও চিত্রকলা।',
+    Icon: Palette,
+    deptId: 'creative-arts',
+  },
+  {
+    key: 'cultural',
+    en: 'Cultural Performances',
+    bn: 'সাংস্কৃতিক পরিবেশনা',
+    descEn: 'Collaborative festivals honoring heritage and school traditions.',
+    descBn: 'বিদ্যালয়ের সকল জাতীয় ও সাংস্কৃতিক অনুষ্ঠান।',
+    Icon: BookOpen,
+    deptId: 'acting-theatre',
+  },
+];
+
+export function HomePage() {
+  const { lang, navigate, siteContent, events, notices } = useApp();
+
+  const featuredEvents = events.slice(0, 3);
+  const latestNotice = notices[0];
+
+  return (
+    <div className="relative z-10">
+      {/* 1. Cinematic Hero Section */}
+      <section className="relative min-h-[76vh] sm:min-h-[82vh] flex items-center bg-[#2A0E19] text-[#F8F3E9] overflow-hidden border-b-2 border-[#C6A15B]/70">
+        <SafeImage
+          src={siteContent.heroImageUrl || CULTURAL_IMAGES.hero}
+          alt="Avilash Cultural Club auditorium stage"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+          fallbackTitle="AVILASH Cultural Stage"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#260B15]/95 via-[#3D1425]/65 to-[#260B15]/50"
+          aria-hidden="true"
+        />
+
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8 py-20 w-full text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <p className="text-[11px] sm:text-sm tracking-[0.1em] sm:tracking-[0.2em] text-[#C6A15B] font-medium mb-5">
+              {lang === 'bn'
+                ? 'দিনাজপুর জিলা স্কুল · দিনাজপুর, বাংলাদেশ'
+                : 'Dinajpur Zilla School · Dinajpur, Bangladesh'}
+            </p>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif-display font-semibold tracking-tight leading-[1.12] max-w-4xl mx-auto text-[#F8F3E9]">
+              {lang === 'bn' ? siteContent.heroTitleBn : siteContent.heroTitleEn}
+            </h1>
+
+            <p className="mt-5 text-lg sm:text-2xl font-bengali-serif text-[#E7CD91] max-w-3xl mx-auto leading-relaxed">
+              {siteContent.heroSubtitleBn}
+            </p>
+
+            <p className="mt-5 text-sm sm:text-base text-[#F3EAD7]/90 max-w-2xl mx-auto leading-relaxed">
+              {lang === 'bn' ? siteContent.heroDescriptionBn : siteContent.heroDescriptionEn}
+            </p>
+
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigate('/join')}
+                className="inline-flex items-center gap-2 px-7 py-3.5 text-sm font-semibold bg-[#C6A15B] text-[#260B15] hover:bg-[#D8B673] rounded-md transition-colors cursor-pointer"
+              >
+                {lang === 'bn' ? 'সদস্য হোন' : 'Become a Member'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/about')}
+                className="inline-flex items-center gap-2 px-7 py-3.5 text-sm font-medium bg-[#3D1425]/70 text-[#F8F3E9] border border-[#C6A15B]/60 hover:bg-[#641E32] rounded-md transition-colors cursor-pointer"
+              >
+                {lang === 'bn' ? 'অভিলাষকে জানুন' : 'Explore Avilash'}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Subtle Operational Notice Strip */}
+      {latestNotice ? (
+        <div className="bg-[#641E32] text-[#F8F3E9] border-b border-[#C6A15B]/40">
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Bell className="w-4 h-4 text-[#C6A15B] shrink-0" />
+              <span className="truncate font-bengali-sans">
+                {lang === 'bn' ? latestNotice.titleBn : latestNotice.titleEn}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/notices')}
+              className="text-[#E7CD91] hover:text-white underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lang === 'bn' ? 'সকল নোটিশ দেখুন' : 'View Notice Board'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* 2. Welcome Section (Rulebook-framed) */}
+      <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+        <div className="bg-[#FCF9F2]/92 rulebook-outer-frame p-8 sm:p-12 text-center rounded-sm">
+          <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+            {lang === 'bn'
+              ? 'সংস্কৃতি · শৃঙ্খলা · সৌহার্দ্য · ন্যায়বিচার'
+              : 'Culture · Discipline · Harmony · Justice'}
+          </p>
+          <h2 className="text-3xl sm:text-4xl font-bengali-serif font-semibold text-[#641E32]">
+            {lang === 'bn' ? siteContent.welcomeHeadingBn : siteContent.welcomeHeadingEn}
+          </h2>
+          <RulebookDivider />
+          <p className="text-base sm:text-lg text-[#2D2420] max-w-3xl mx-auto leading-[1.8] font-bengali-sans">
+            {lang === 'bn' ? siteContent.welcomeBodyBn : siteContent.welcomeBodyEn}
+          </p>
+        </div>
+      </section>
+
+      {/* 3. About Preview (Asymmetric Editorial Split) */}
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+          <div className="lg:col-span-6 overflow-hidden rounded-sm border border-[#7B1E13]/30 bg-[#3D1425]">
+            <SafeImage
+              src={CULTURAL_IMAGES.theatre}
+              alt="Bengali theatre stage rehearsal setting"
+              className="w-full h-full min-h-[300px] lg:min-h-[420px] object-cover"
+              fallbackTitle="Avilash Story"
+            />
+          </div>
+          <div className="lg:col-span-6 flex flex-col justify-center bg-[#FCF9F2]/92 border border-[#7B1E13]/20 p-8 sm:p-10 rounded-sm">
+            <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-3">
+              {lang === 'bn' ? 'আমাদের পরিচয়' : 'About Avilash'}
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-serif-display font-semibold text-[#3D1425] leading-snug">
+              {lang === 'bn'
+                ? '“অভিলাষ” — যেখানে স্বপ্ন, শৃঙ্খলা ও সৃজনশীলতা একসাথে পথ চলে'
+                : 'A Cultural Institution Grounded in Heritage & Fairness'}
+            </h2>
+            <p className="mt-4 text-sm sm:text-base text-[#4A3B35] leading-relaxed">
+              {lang === 'bn' ? siteContent.storyBodyBn : siteContent.storyBodyEn}
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/about')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md transition-colors cursor-pointer"
+              >
+                {lang === 'bn' ? 'আমাদের গল্প জানুন' : 'Discover Our Story'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/rulebook')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#641E32] border border-[#7B1E13]/35 hover:bg-[#F3EAD7] rounded-md transition-colors cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4" />
+                {lang === 'bn' ? 'অফিসিয়াল রুলবুক' : 'Read Rulebook'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Activities Preview */}
+      <section className="bg-[#F3EAD7]/85 border-y border-[#7B1E13]/20 py-16 sm:py-20">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+              {lang === 'bn' ? 'শিল্পচর্চার ক্ষেত্র' : 'Cultural Disciplines'}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold text-[#3D1425]">
+              {lang === 'bn' ? 'আমাদের কার্যক্রম ও বিভাগ' : 'Explore Our Activities'}
+            </h2>
+            <RulebookDivider className="my-4" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {ACTIVITY_ITEMS.map(({ key, en, bn, descEn, descBn, Icon, deptId }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => navigate('/departments', { department: deptId })}
+                className="text-left bg-[#FCF9F2] border border-[#7B1E13]/20 hover:border-[#641E32] p-6 rounded-sm transition-colors group cursor-pointer flex flex-col justify-between"
+              >
+                <div>
+                  <Icon className="w-6 h-6 text-[#641E32] mb-4 group-hover:text-[#7B1E13] transition-colors" />
+                  <h3 className="text-lg font-serif-display font-semibold text-[#202020] mb-2">
+                    {lang === 'bn' ? bn : en}
+                  </h3>
+                  <p className="text-sm text-[#5A4A42] leading-relaxed">
+                    {lang === 'bn' ? descBn : descEn}
+                  </p>
+                </div>
+                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#641E32]">
+                  {lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Learn more'}
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Featured Events Preview */}
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+              {lang === 'bn' ? 'অনুষ্ঠান ও আয়োজন' : 'Events & Programs'}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold text-[#3D1425]">
+              {lang === 'bn' ? 'নির্বাচিত অনুষ্ঠানসমূহ' : 'Featured Events'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/events')}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#641E32] hover:text-[#3D1425] cursor-pointer"
+          >
+            {lang === 'bn' ? 'সব অনুষ্ঠান দেখুন' : 'View All Events'}
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {featuredEvents.map((ev) => (
+            <article
+              key={ev.id}
+              className="bg-[#FCF9F2]/95 border border-[#7B1E13]/20 rounded-sm overflow-hidden flex flex-col"
+            >
+              <div className="aspect-[4/3] bg-[#3D1425] overflow-hidden">
+                <SafeImage
+                  src={ev.imageUrl}
+                  alt={ev.titleEn}
+                  className="w-full h-full object-cover"
+                  fallbackTitle={ev.titleEn}
+                />
+              </div>
+              <div className="p-6 flex-1 flex flex-col">
+                <p className="text-xs text-[#7B1E13] mb-2">
+                  <span>{ev.category}</span>
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span>{ev.status}</span>
+                  {ev.isSample ? (
+                    <>
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      <span className="italic">Sample</span>
+                    </>
+                  ) : null}
+                </p>
+                <h3 className="text-lg font-serif-display font-semibold text-[#202020] mb-2">
+                  {lang === 'bn' ? ev.titleBn : ev.titleEn}
+                </h3>
+                <p className="text-xs text-[#5A4A42] flex items-center gap-1.5 mb-3">
+                  <Calendar className="w-3.5 h-3.5 text-[#C6A15B]" />
+                  {ev.dateLabel}
+                </p>
+                <p className="text-sm text-[#4A3B35] leading-relaxed line-clamp-3 flex-1">
+                  {lang === 'bn' ? ev.descriptionBn : ev.descriptionEn}
+                </p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. Rulebook Pledge Quote */}
+      <section className="max-w-5xl mx-auto px-5 sm:px-8 pb-20">
+        <div className="bg-[#FCF9F2]/95 rulebook-outer-frame px-6 py-10 sm:px-12 sm:py-12 text-center rounded-sm">
+          <p className="text-sm font-bengali-serif font-semibold text-[#7B1E13] mb-4">
+            {lang === 'bn' ? 'অভিলাষ সাংস্কৃতিক ক্লাবের মূল অঙ্গীকার' : 'Our Core Pledge'}
+          </p>
+          <blockquote className="text-xl sm:text-2xl lg:text-3xl font-bengali-serif font-medium text-[#3D1425] leading-relaxed max-w-3xl mx-auto">
+            {lang === 'bn' ? siteContent.pledgeBn : siteContent.pledgeEn}
+          </blockquote>
+          <p className="mt-5 text-xs sm:text-sm text-[#7B1E13] tracking-wide font-bengali-sans">
+            {lang === 'bn'
+              ? 'সংস্কৃতি • ঐক্য • শৃঙ্খলা • ন্যায়বিচার'
+              : 'Culture • Unity • Discipline • Justice'}
+          </p>
+        </div>
+      </section>
+
+      {/* 7. Departments Highlight Strip */}
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <h2 className="text-2xl sm:text-3xl font-serif-display font-semibold text-[#3D1425]">
+            {lang === 'bn' ? 'আমাদের ৬টি বিভাগ' : 'Six Dedicated Departments'}
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate('/departments')}
+            className="text-sm font-semibold text-[#641E32] hover:underline underline-offset-4 cursor-pointer"
+          >
+            {lang === 'bn' ? 'সব বিভাগ দেখুন' : 'Explore All Departments'}
+          </button>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {DEPARTMENTS.map((dept) => (
+            <button
+              key={dept.id}
+              type="button"
+              onClick={() => navigate('/departments', { department: dept.id })}
+              className="text-center bg-[#FCF9F2]/92 border border-[#7B1E13]/20 hover:border-[#641E32] p-4 rounded-sm transition-colors cursor-pointer"
+            >
+              <div className="aspect-[4/3] mb-3 overflow-hidden rounded-sm bg-[#3D1425]">
+                <SafeImage
+                  src={dept.imageUrl}
+                  alt={dept.nameEn}
+                  className="w-full h-full object-cover"
+                  fallbackTitle={dept.nameEn}
+                />
+              </div>
+              <p className="text-xs font-semibold text-[#3D1425] leading-snug">
+                {lang === 'bn' ? dept.nameBn.replace(' বিভাগ', '') : dept.nameEn.replace(' Department', '')}
+              </p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 8. Join Avilash CTA */}
+      <section className="bg-[#641E32] text-[#F8F3E9] py-20 border-t-2 border-[#C6A15B]/70">
+        <div className="max-w-4xl mx-auto px-5 sm:px-8 text-center">
+          <p className="text-xs tracking-[0.2em] text-[#E7CD91] mb-4">
+            {lang === 'bn' ? 'সদস্যপদ আবেদন' : 'Membership Admission'}
+          </p>
+          <h2 className="text-3xl sm:text-5xl font-serif-display font-semibold text-[#F8F3E9] leading-tight">
+            {siteContent.ctaHeadingEn}
+          </h2>
+          <p className="mt-4 text-lg sm:text-xl font-bengali-serif text-[#F3EAD7]">
+            {siteContent.ctaSubtitleBn}
+          </p>
+          <div className="mt-9">
+            <button
+              type="button"
+              onClick={() => navigate('/join')}
+              className="inline-flex items-center gap-2 px-8 py-4 text-sm font-semibold bg-[#C6A15B] text-[#260B15] hover:bg-[#D8B673] rounded-md transition-colors cursor-pointer"
+            >
+              {lang === 'bn' ? 'সদস্যপদের জন্য আবেদন করুন' : 'Apply for Membership'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

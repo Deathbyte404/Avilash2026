@@ -1,0 +1,235 @@
+export type Language = 'en' | 'bn';
+
+export type PageRoute =
+  | '/'
+  | '/about'
+  | '/activities'
+  | '/departments'
+  | '/events'
+  | '/gallery'
+  | '/team'
+  | '/achievements'
+  | '/notices'
+  | '/rulebook'
+  | '/join'
+  | '/contact'
+  | '/admin';
+
+export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface MembershipApplication {
+  id: string;
+  referenceNumber: string;
+  fullName: string;
+  studentId: string;
+  studentClass: string;
+  section: string;
+  contactNumber: string;
+  email: string;
+  interests: string[];
+  preferredDepartment: string;
+  hasParticipated: boolean;
+  experienceDetails: string;
+  motivation: string;
+  skillsToDevelop: string;
+  consentAccepted: boolean;
+  guardianConsentConfirmed: boolean;
+  status: ApplicationStatus;
+  adminNotes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ClubMember {
+  id: string;
+  fullName: string;
+  studentId: string;
+  studentClass: string;
+  section: string;
+  department: string;
+  contactNumber: string;
+  email: string;
+  applicationId: string;
+  joinedLabel: string;
+  active: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type EventCategory =
+  | 'Cultural Programs'
+  | 'Theatre Performances'
+  | 'Dance Performances'
+  | 'Music Events'
+  | 'Competitions'
+  | 'Special Celebrations'
+  | 'Workshops';
+
+export interface CulturalEvent {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: EventCategory;
+  status: 'Upcoming' | 'Past' | 'Draft';
+  dateLabel: string;
+  venue: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  imageUrl: string;
+  isSample: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type GalleryCategory =
+  | 'Performances'
+  | 'Rehearsals'
+  | 'Behind the Scenes'
+  | 'Events'
+  | 'Team Moments'
+  | 'Achievements';
+
+export interface GalleryItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: GalleryCategory;
+  mediaType: 'image' | 'video';
+  mediaUrl: string;
+  captionEn: string;
+  captionBn: string;
+  isSample: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type NoticeCategory = 'Membership' | 'Audition' | 'Event' | 'Rehearsal' | 'Important';
+
+export interface NoticeItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: NoticeCategory;
+  dateLabel: string;
+  bodyEn: string;
+  bodyBn: string;
+  attachmentUrl: string;
+  attachmentLabel: string;
+  pinned: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type TeamGroup = 'Authority' | 'Advisors' | 'Leadership' | 'Coordinators' | 'Executive';
+
+export interface TeamProfile {
+  id: string;
+  nameEn: string;
+  nameBn: string;
+  roleEn: string;
+  roleBn: string;
+  group: TeamGroup;
+  department: string;
+  bioEn: string;
+  bioBn: string;
+  photoUrl: string;
+  orderIndex: number;
+  isPlaceholder: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type AchievementCategory =
+  | 'Awards'
+  | 'Competitions'
+  | 'Theatre'
+  | 'School Events'
+  | 'Recognitions';
+
+export interface AchievementItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: AchievementCategory;
+  dateLabel: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  imageUrl: string;
+  isSample: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SiteContent {
+  heroTitleEn: string;
+  heroTitleBn: string;
+  heroSubtitleBn: string;
+  heroSubtitleEn: string;
+  heroDescriptionEn: string;
+  heroDescriptionBn: string;
+  heroImageUrl: string;
+  welcomeHeadingBn: string;
+  welcomeHeadingEn: string;
+  welcomeBodyBn: string;
+  welcomeBodyEn: string;
+  storyBodyEn: string;
+  storyBodyBn: string;
+  visionEn: string;
+  visionBn: string;
+  missionEn: string;
+  missionBn: string;
+  pledgeBn: string;
+  pledgeEn: string;
+  ctaHeadingEn: string;
+  ctaSubtitleBn: string;
+  officialEmail: string;
+  officialPhone: string;
+  facebookUrl: string;
+  instagramUrl: string;
+  youtubeUrl: string;
+  addressEn: string;
+  addressBn: string;
+  updatedAt?: unknown;
+  updatedBy?: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'reviewed';
+  createdAt?: unknown;
+}
+
+export interface AdminUser {
+  id: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'owner' | 'admin';
+  addedBy: string;
+  createdAt?: unknown;
+}
+
+export interface Department {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameBn: string;
+  shortDescEn: string;
+  shortDescBn: string;
+  fullDescEn: string;
+  fullDescBn: string;
+  activitiesEn: string[];
+  activitiesBn: string[];
+  skillsEn: string[];
+  skillsBn: string[];
+  imageUrl: string;
+}
