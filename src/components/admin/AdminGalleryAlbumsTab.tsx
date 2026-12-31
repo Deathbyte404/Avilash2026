@@ -12,9 +12,11 @@ import {
 } from 'lucide-react';
 import {
   deleteAdminDoc,
+  deleteDemoRecordsBatch,
   togglePublishedAdmin,
   upsertAdminDoc,
 } from '../../lib/firestoreService';
+import { classifyDemoRecord } from '../../utils/demoContent';
 import {
   buildGalleryAlbumPhotosPayload,
   createEmptyImageUrlEntry,
@@ -217,6 +219,42 @@ export function AdminGalleryAlbumsTab({
   };
 
   const editingAlbum = editingId ? albums.find((a) => a.id === editingId) ?? null : null;
+  const [confirmDemoOpen, setConfirmDemoOpen] = useState(false);
+  const [deletingDemos, setDeletingDemos] = useState(false);
+
+  const demoAlbums = useMemo(
+    () =>
+      albums.filter(
+        (alb) =>
+          classifyDemoRecord('galleryAlbums', alb as unknown as { id: string } & Record<string, unknown>)
+            .isDemo
+      ),
+    [albums]
+  );
+
+  const handleDeleteDemoAlbums = async () => {
+    if (demoAlbums.length === 0) return;
+    setDeletingDemos(true);
+    try {
+      const result = await deleteDemoRecordsBatch(
+        demoAlbums.map((alb) => ({ collection: 'galleryAlbums', id: alb.id }))
+      );
+      setConfirmDemoOpen(false);
+      await onRefresh();
+      if (result.failed.length > 0) {
+        onFeedback(
+          `Deleted ${result.deleted.length} demo album(s), but ${result.failed.length} failed.`,
+          true
+        );
+      } else {
+        onFeedback(`Permanently deleted ${result.deleted.length} demo album(s).`);
+      }
+    } catch (err) {
+      onFeedback(formatErrorForUser(err), true);
+    } finally {
+      setDeletingDemos(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -231,14 +269,26 @@ export function AdminGalleryAlbumsTab({
               {albums.reduce((acc, a) => acc + (a.photos?.length || 0), 0)} total image URL(s)
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Create New Album
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {demoAlbums.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDemoOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#7B1E13] text-[#F8F3E9] hover:bg-[#5E160E] rounded-md cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Demo ({demoAlbums.length})
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Create New Album
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
@@ -313,8 +363,11 @@ export function AdminGalleryAlbumsTab({
                       >
                         {alb.published ? 'Published' : 'Draft'}
                       </span>
-                      {alb.isSample ? (
-                        <span className="px-1.5 py-0.5 text-[10px] bg-[#C6A15B]/20 text-[#641E32] rounded">
+                      {classifyDemoRecord(
+                        'galleryAlbums',
+                        alb as unknown as { id: string } & Record<string, unknown>
+                      ).isDemo ? (
+                        <span className="px-1.5 py-0.5 text-[10px] bg-[#C6A15B]/25 text-[#641E32] rounded">
                           Demo
                         </span>
                       ) : null}
@@ -640,6 +693,41 @@ export function AdminGalleryAlbumsTab({
             )}
           </div>
         ) : null}
+      </AppModal>
+
+      <AppModal
+        open={confirmDemoOpen}
+        onClose={() => !deletingDemos && setConfirmDemoOpen(false)}
+        size="md"
+        headerVariant="maroon"
+        subtitle="Permanent Database Deletion"
+        title={`Delete ${demoAlbums.length} Demo Album(s)?`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingDemos}
+              onClick={() => setConfirmDemoOpen(false)}
+              className="px-4 py-2 text-xs font-medium bg-white text-[#3D1425] border border-[#7B1E13]/30 rounded-md cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deletingDemos}
+              onClick={handleDeleteDemoAlbums}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#7B1E13] text-[#F8F3E9] hover:bg-[#5E160E] disabled:opacity-60 rounded-md cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {deletingDemos ? 'Deleting...' : 'Permanently Delete'}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[#202020] leading-relaxed">
+          Permanently remove <strong>{demoAlbums.length}</strong> demo album(s) from the Firestore
+          database? Genuine albums, photos, and all Departments entries will remain untouched.
+        </p>
       </AppModal>
     </div>
   );

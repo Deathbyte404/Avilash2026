@@ -58,8 +58,8 @@ export function EventsPage() {
         title={lang === 'bn' ? 'সাংস্কৃতিক অনুষ্ঠানসমূহ' : 'Cultural Events Calendar'}
         subtitle={
           lang === 'bn'
-            ? 'আসন্ন ও বিগত অনুষ্ঠানের তালিকা। যাচাইকৃত তথ্য অ্যাডমিন প্যানেল থেকে হালনাগাদ করা হয়।'
-            : 'Upcoming and past programs. Sample entries are clearly marked until confirmed dates are published.'
+            ? 'আসন্ন ও বিগত সাংস্কৃতিক অনুষ্ঠানের তালিকা। যাচাইকৃত তথ্য অ্যাডমিন প্যানেল থেকে হালনাগাদ করা হয়।'
+            : 'Upcoming and past cultural programs published by Avilash administrators.'
         }
       />
 
@@ -350,8 +350,8 @@ export function GalleryPage() {
         title={lang === 'bn' ? 'আলোকচিত্র ও ভিডিও গ্যালারি' : 'Photo & Video Archive'}
         subtitle={
           lang === 'bn'
-            ? 'বর্তমান চিত্রগুলো ডেমো প্রদর্শনের জন্য। অ্যাডমিন প্যানেল থেকে অ্যালবাম তৈরি করে একাধিক ছবির URL যোগ করুন।'
-            : 'Demonstration visuals are clearly labeled until verified Avilash event albums and photograph URLs are added via the Admin Panel.'
+            ? 'অভিলাষের অনুষ্ঠান, মহড়া ও সাংস্কৃতিক মুহূর্তের আলোকচিত্র ও ভিডিও সংগ্রহ।'
+            : 'Photo albums and highlights from Avilash performances, rehearsals, and campus events.'
         }
       />
 

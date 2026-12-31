@@ -49,9 +49,11 @@ import { AvilashCircularLogo } from '../components/HeritageOrnament';
 import { AppModal } from '../components/ui/AppModal';
 import { AdminApplicationsTab } from '../components/admin/AdminApplicationsTab';
 import { AdminContentCrudTab } from '../components/admin/AdminContentCrudTab';
+import { AdminDemoContentTab } from '../components/admin/AdminDemoContentTab';
 import { AdminGalleryAlbumsTab } from '../components/admin/AdminGalleryAlbumsTab';
 import { AdminHomeAboutTab } from '../components/admin/AdminHomeAboutTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
+import { collectDemoEntries } from '../utils/demoContent';
 import type {
   AchievementItem,
   AdminUser,
@@ -82,6 +84,7 @@ type AdminTab =
   | 'team'
   | 'achievements'
   | 'messages'
+  | 'demoContent'
   | 'settings'
   | 'roles';
 
@@ -455,6 +458,15 @@ export function AdminPage() {
   }
 
   const pendingCount = applications.filter((a) => a.status === 'pending').length;
+  const demoCount = collectDemoEntries({
+    articles: articles as unknown as ({ id: string } & Record<string, unknown>)[],
+    events: events as unknown as ({ id: string } & Record<string, unknown>)[],
+    galleryAlbums: galleryAlbums as unknown as ({ id: string } & Record<string, unknown>)[],
+    gallery: gallery as unknown as ({ id: string } & Record<string, unknown>)[],
+    notices: notices as unknown as ({ id: string } & Record<string, unknown>)[],
+    team: team as unknown as ({ id: string } & Record<string, unknown>)[],
+    achievements: achievements as unknown as ({ id: string } & Record<string, unknown>)[],
+  }).length;
   const existingMemberAppIds = new Set(
     members.map((m) => m.applicationId).filter(Boolean)
   );
@@ -550,6 +562,11 @@ export function AdminPage() {
         { key: 'applications', label: `Applications (${applications.length})`, Icon: ClipboardList },
         { key: 'members', label: `Members (${members.length})`, Icon: UserCheck },
         { key: 'messages', label: `Messages (${messages.length})`, Icon: Mail },
+        {
+          key: 'demoContent',
+          label: demoCount > 0 ? `Demo Content (${demoCount})` : 'Demo Content',
+          Icon: Trash2,
+        },
         { key: 'roles', label: 'Admin Accounts', Icon: ShieldCheck },
       ],
     },
@@ -728,6 +745,13 @@ export function AdminPage() {
                       className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
                     >
                       Review Applications
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('demoContent')}
+                      className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#7B1E13] hover:bg-[#7B1E13]/10 rounded-md cursor-pointer"
+                    >
+                      Demo Content Management{demoCount > 0 ? ` (${demoCount})` : ''}
                     </button>
                   </div>
                 </div>
@@ -1179,6 +1203,7 @@ export function AdminPage() {
                 attachmentUrl: '',
                 attachmentLabel: '',
                 pinned: false,
+                isSample: false,
                 published: true,
               }}
               fields={[
@@ -1201,6 +1226,7 @@ export function AdminPage() {
                 },
                 { key: 'attachmentLabel', label: 'Attachment Label (optional)', type: 'text', maxLength: 120 },
                 { key: 'pinned', label: 'Pin notice to top', type: 'checkbox' },
+                { key: 'isSample', label: 'Mark as Sample Notice', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
               ]}
             />
@@ -1301,6 +1327,22 @@ export function AdminPage() {
                 { key: 'isSample', label: 'Mark as Sample', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
               ]}
+            />
+          ) : null}
+
+          {/* DEMO CONTENT MANAGEMENT */}
+          {tab === 'demoContent' ? (
+            <AdminDemoContentTab
+              departments={departments}
+              articles={articles}
+              events={events}
+              galleryAlbums={galleryAlbums}
+              gallery={gallery}
+              notices={notices}
+              team={team}
+              achievements={achievements}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
             />
           ) : null}
 

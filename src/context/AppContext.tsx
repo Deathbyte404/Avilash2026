@@ -17,13 +17,6 @@ import {
 import {
   DEFAULT_SITE_CONTENT,
   DEPARTMENTS,
-  INITIAL_SAMPLE_ACHIEVEMENTS,
-  INITIAL_SAMPLE_ARTICLES,
-  INITIAL_SAMPLE_EVENTS,
-  INITIAL_SAMPLE_GALLERY,
-  INITIAL_SAMPLE_GALLERY_ALBUMS,
-  INITIAL_SAMPLE_NOTICES,
-  INITIAL_TEAM_PLACEHOLDERS,
 } from '../data/seedData';
 import type {
   AchievementItem,
@@ -111,28 +104,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  // Departments are explicitly preserved as the club's default starter entries.
   const [departments, setDepartments] = useState<Department[]>(DEPARTMENTS);
-  const [events, setEvents] = useState<CulturalEvent[]>(() =>
-    INITIAL_SAMPLE_EVENTS.map((e, i) => ({ ...e, id: `sample-event-${i + 1}` }))
-  );
-  const [articles, setArticles] = useState<ArticleItem[]>(() =>
-    INITIAL_SAMPLE_ARTICLES.map((a, i) => ({ ...a, id: `sample-article-${i + 1}` }))
-  );
-  const [gallery, setGallery] = useState<GalleryItem[]>(() =>
-    INITIAL_SAMPLE_GALLERY.map((g, i) => ({ ...g, id: `sample-gallery-${i + 1}` }))
-  );
-  const [galleryAlbums, setGalleryAlbums] = useState<GalleryAlbum[]>(() =>
-    INITIAL_SAMPLE_GALLERY_ALBUMS.map((alb, i) => ({ ...alb, id: `sample-album-${i + 1}` }))
-  );
-  const [notices, setNotices] = useState<NoticeItem[]>(() =>
-    INITIAL_SAMPLE_NOTICES.map((n, i) => ({ ...n, id: `sample-notice-${i + 1}` }))
-  );
-  const [team, setTeam] = useState<TeamProfile[]>(() =>
-    INITIAL_TEAM_PLACEHOLDERS.map((t, i) => ({ ...t, id: `placeholder-team-${i + 1}` }))
-  );
-  const [achievements, setAchievements] = useState<AchievementItem[]>(() =>
-    INITIAL_SAMPLE_ACHIEVEMENTS.map((a, i) => ({ ...a, id: `sample-achievement-${i + 1}` }))
-  );
+  const [events, setEvents] = useState<CulturalEvent[]>([]);
+  const [articles, setArticles] = useState<ArticleItem[]>([]);
+  const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [galleryAlbums, setGalleryAlbums] = useState<GalleryAlbum[]>([]);
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [team, setTeam] = useState<TeamProfile[]>([]);
+  const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
@@ -178,7 +158,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshPublicData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [{ content, exists }, depts, evs, arts, gal, albums, nots, tm, ach] = await Promise.all([
+      const [{ content }, depts, evs, arts, gal, albums, nots, tm, ach] = await Promise.all([
         fetchSiteContentWithStatus(),
         fetchPublishedDepartments(),
         fetchPublishedEvents(),
@@ -190,17 +170,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         fetchPublishedAchievements(),
       ]);
       setSiteContent(content);
-      // Keep default 6 departments until at least one Firestore department is published/seeded
-      // so existing deployments never show an empty Departments page before seeding.
+      // Preserve the 6 Departments entries if none are loaded from Firestore yet.
       if (depts.length > 0) setDepartments(depts);
-      if (exists || evs.length > 0) setEvents(evs);
-      if (exists || arts.length > 0) setArticles(arts);
-      if (exists || gal.length > 0) setGallery(gal);
-      if (albums.length > 0) setGalleryAlbums(albums);
-      else if (exists && gal.length === 0) setGalleryAlbums([]);
-      if (exists || nots.length > 0) setNotices(nots);
-      if (exists || tm.length > 0) setTeam(tm);
-      if (exists || ach.length > 0) setAchievements(ach);
+      // Always reflect actual database records so deleted demo entries never reappear.
+      setEvents(evs);
+      setArticles(arts);
+      setGallery(gal);
+      setGalleryAlbums(albums);
+      setNotices(nots);
+      setTeam(tm);
+      setAchievements(ach);
     } finally {
       setDataLoading(false);
     }

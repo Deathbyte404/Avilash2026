@@ -212,6 +212,7 @@ service cloud.firestore {
         && isOptStrField(data, 'attachmentUrl', 2000)
         && isOptStrField(data, 'attachmentLabel', 200)
         && isOptBoolField(data, 'pinned')
+        && isOptBoolField(data, 'isSample')
         && data.published is bool
         && isOptTimestampField(data, 'createdAt')
         && data.updatedAt is timestamp;
@@ -528,7 +529,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'bodyEn', 'bodyBn',
-          'attachmentUrl', 'attachmentLabel', 'pinned', 'published', 'createdAt', 'updatedAt'
+          'attachmentUrl', 'attachmentLabel', 'pinned', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -537,7 +538,7 @@ service cloud.firestore {
         && isValidNotice(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'bodyEn', 'bodyBn',
-          'attachmentUrl', 'attachmentLabel', 'pinned', 'published', 'updatedAt'
+          'attachmentUrl', 'attachmentLabel', 'pinned', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;

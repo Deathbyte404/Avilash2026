@@ -40,12 +40,24 @@ export function TeamPage() {
         title={lang === 'bn' ? 'নেতৃত্ব ও পরামর্শক পরিষদ' : 'Leadership & Advisors'}
         subtitle={
           lang === 'bn'
-            ? 'যাচাইকৃত নাম ও ছবি অ্যাডমিন প্যানেল থেকে যুক্ত করার আগে সম্পাদনাযোগ্য স্থান প্রদর্শিত হচ্ছে।'
-            : 'Editable organizational placeholders are shown until verified appointments and photographs are confirmed by school administrators.'
+            ? 'অভিলাষের কর্তৃপক্ষ, শিক্ষক উপদেষ্টা, পরিচালনা পর্ষদ ও বিভাগীয় সমন্বয়কারীবৃন্দ।'
+            : 'School authority, faculty advisors, executive leadership, and coordinators of Avilash.'
         }
       />
 
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 space-y-12">
+        {team.length === 0 ? (
+          <div className="max-w-xl mx-auto text-center bg-[#FCF9F2]/95 border border-[#7B1E13]/25 p-10 rounded-sm">
+            <p className="font-serif-display text-lg text-[#3D1425] mb-1">
+              {lang === 'bn' ? 'কোনো সদস্য প্রোফাইল প্রকাশিত নেই' : 'No team profiles published yet'}
+            </p>
+            <p className="text-xs text-[#5A4A42]">
+              {lang === 'bn'
+                ? 'অ্যাডমিন প্যানেল থেকে যাচাইকৃত সদস্যদের তথ্য প্রকাশ করলে এখানে দেখাবে।'
+                : 'Verified leadership and committee profiles added from the Admin Panel will appear here.'}
+            </p>
+          </div>
+        ) : null}
         {sections.map((sec) => {
           const members = team.filter((m) => m.group === sec.key);
           if (members.length === 0) return null;
@@ -142,6 +154,19 @@ export function AchievementsPage() {
       />
 
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14">
+        {achievements.length === 0 ? (
+          <div className="max-w-xl mx-auto text-center bg-[#FCF9F2]/95 border border-[#7B1E13]/25 p-10 rounded-sm">
+            <Award className="w-8 h-8 text-[#C6A15B] mx-auto mb-3" />
+            <p className="font-serif-display text-lg text-[#3D1425] mb-1">
+              {lang === 'bn' ? 'কোনো অর্জন এখনো প্রকাশিত হয়নি' : 'No achievements published yet'}
+            </p>
+            <p className="text-xs text-[#5A4A42]">
+              {lang === 'bn'
+                ? 'অ্যাডমিন প্যানেল থেকে যাচাইকৃত পুরস্কার ও স্বীকৃতি যুক্ত করলে এখানে দেখাবে।'
+                : 'Verified awards and recognitions added from the Admin Panel will appear here.'}
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {achievements.map((ach) => (
             <article
@@ -197,6 +222,7 @@ export function AchievementsPage() {
             </article>
           ))}
         </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,12 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Save, Search, Send, Trash2 } from 'lucide-react';
-import { deleteAdminDoc, togglePublishedAdmin, upsertAdminDoc } from '../../lib/firestoreService';
+import {
+  deleteAdminDoc,
+  deleteDemoRecordsBatch,
+  togglePublishedAdmin,
+  upsertAdminDoc,
+} from '../../lib/firestoreService';
+import { classifyDemoRecord, isDeletableDemoSection } from '../../utils/demoContent';
 import {
   buildMediaImageListPayload,
   findInvalidImageUrlError,
@@ -56,6 +62,38 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [confirmDemoOpen, setConfirmDemoOpen] = useState(false);
+  const [deletingDemos, setDeletingDemos] = useState(false);
+
+  const canDeleteDemos = isDeletableDemoSection(collectionName);
+  const demoItems = useMemo(() => {
+    if (!canDeleteDemos) return [];
+    return items.filter((item) => classifyDemoRecord(collectionName, item).isDemo);
+  }, [canDeleteDemos, collectionName, items]);
+
+  const handleDeleteSectionDemos = async () => {
+    if (!canDeleteDemos || demoItems.length === 0) return;
+    setDeletingDemos(true);
+    try {
+      const result = await deleteDemoRecordsBatch(
+        demoItems.map((item) => ({ collection: collectionName, id: item.id }))
+      );
+      setConfirmDemoOpen(false);
+      await onRefresh();
+      if (result.failed.length > 0) {
+        onFeedback(
+          `Deleted ${result.deleted.length} demo record(s), but ${result.failed.length} failed.`,
+          true
+        );
+      } else {
+        onFeedback(`Permanently deleted ${result.deleted.length} demo record(s) from ${title}.`);
+      }
+    } catch (err) {
+      onFeedback(formatErrorForUser(err), true);
+    } finally {
+      setDeletingDemos(false);
+    }
+  };
 
   const closeModal = () => {
     setModalOpen(false);
@@ -265,6 +303,16 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {headerActions}
+            {canDeleteDemos && demoItems.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDemoOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#7B1E13] text-[#F8F3E9] hover:bg-[#5E160E] rounded-md cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Demo ({demoItems.length})
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={openCreate}
@@ -305,7 +353,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         {filteredItems.length === 0 ? (
           <p className="text-sm text-[#5A4A42] p-10 text-center">
             {items.length === 0
-              ? 'No records saved in the database yet. Click "Add New" or use "Seed Sample Content" in Overview to populate editable starter items.'
+              ? 'No records saved in the database yet. Click "Add New" to publish genuine content.'
               : 'No records match your search or visibility filter.'}
           </p>
         ) : (
@@ -354,9 +402,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                         >
                           {isPub ? 'Published' : 'Draft'}
                         </span>
-                        {item.isSample ? (
-                          <span className="px-1.5 py-0.5 text-[10px] bg-[#C6A15B]/20 text-[#641E32] rounded">
-                            Sample
+                        {canDeleteDemos && classifyDemoRecord(collectionName, item).isDemo ? (
+                          <span className="px-1.5 py-0.5 text-[10px] bg-[#C6A15B]/25 text-[#641E32] rounded">
+                            {item.isPlaceholder ? 'Placeholder' : 'Demo / Sample'}
                           </span>
                         ) : null}
                       </div>
@@ -712,6 +760,43 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
             </div>
           </div>
         ) : null}
+      </AppModal>
+
+      {/* Section-Level Delete Demo Confirmation */}
+      <AppModal
+        open={confirmDemoOpen}
+        onClose={() => !deletingDemos && setConfirmDemoOpen(false)}
+        size="md"
+        headerVariant="maroon"
+        subtitle="Permanent Database Deletion"
+        title={`Delete ${demoItems.length} Demo Record(s)?`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingDemos}
+              onClick={() => setConfirmDemoOpen(false)}
+              className="px-4 py-2 text-xs font-medium bg-white text-[#3D1425] border border-[#7B1E13]/30 rounded-md cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deletingDemos}
+              onClick={handleDeleteSectionDemos}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#7B1E13] text-[#F8F3E9] hover:bg-[#5E160E] disabled:opacity-60 rounded-md cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {deletingDemos ? 'Deleting...' : 'Permanently Delete'}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[#202020] leading-relaxed">
+          Permanently remove <strong>{demoItems.length}</strong> demo/sample record(s) from{' '}
+          <strong>{title}</strong>? Genuine records and all Departments entries will remain
+          untouched.
+        </p>
       </AppModal>
     </div>
   );

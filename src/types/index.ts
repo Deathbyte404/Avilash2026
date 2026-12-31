@@ -178,6 +178,7 @@ export interface NoticeItem {
   attachmentUrl: string;
   attachmentLabel: string;
   pinned: boolean;
+  isSample?: boolean;
   published: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;

@@ -18,6 +18,7 @@ import {
   OperationType,
 } from './firebase';
 import { sanitizeSiteContentPayload, stripUndefinedFields } from '../utils/siteContent';
+import { filterDeletableDemoRefs } from '../utils/demoContent';
 import {
   DEFAULT_SITE_CONTENT,
   DEPARTMENTS,
@@ -531,6 +532,53 @@ export async function deleteAdminDoc(colName: string, id: string): Promise<void>
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${colName}/${id}`);
   }
+}
+
+export interface BatchDeleteDemoResult {
+  deleted: Array<{ collection: string; id: string }>;
+  skippedProtected: number;
+  failed: Array<{ collection: string; id: string; error: string }>;
+}
+
+/**
+ * Permanently deletes verified demo records from Firestore in safe chunks.
+ * Strictly refuses to delete `departments` or any non-content collection.
+ */
+export async function deleteDemoRecordsBatch(
+  items: Array<{ collection: string; id: string }>
+): Promise<BatchDeleteDemoResult> {
+  const { allowed, skippedProtected } = filterDeletableDemoRefs(items);
+  const deleted: Array<{ collection: string; id: string }> = [];
+  const failed: Array<{ collection: string; id: string; error: string }> = [];
+
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < allowed.length; i += CHUNK_SIZE) {
+    const chunk = allowed.slice(i, i + CHUNK_SIZE);
+    try {
+      const batch = writeBatch(db);
+      chunk.forEach((item) => {
+        batch.delete(doc(db, item.collection, item.id));
+      });
+      await batch.commit();
+      deleted.push(...chunk);
+    } catch {
+      // Fall back to per-document deletes so we report exact successes and failures.
+      for (const item of chunk) {
+        try {
+          await deleteDoc(doc(db, item.collection, item.id));
+          deleted.push(item);
+        } catch (err) {
+          failed.push({
+            collection: item.collection,
+            id: item.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
+  }
+
+  return { deleted, skippedProtected, failed };
 }
 
 // ---- Explicit One-Click Seed Sample Content (Admin-Only, Guarded) ----
