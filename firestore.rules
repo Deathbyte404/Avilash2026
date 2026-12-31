@@ -111,6 +111,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidArticle(data) {
+      return isStr(data.titleEn, 2, 180)
+        && isStr(data.titleBn, 2, 200)
+        && data.category in ['Culture', 'Theatre', 'Music', 'Dance', 'Literature', 'Campus Stories', 'Announcements']
+        && isStr(data.author, 1, 120)
+        && isStr(data.dateLabel, 2, 60)
+        && isStr(data.summaryEn, 5, 600)
+        && isStr(data.summaryBn, 5, 600)
+        && isStr(data.contentEn, 5, 12000)
+        && isStr(data.contentBn, 5, 12000)
+        && isOptStr(data.imageUrl, 500)
+        && data.isSample is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidGalleryItem(data) {
       return isStr(data.titleEn, 2, 140)
         && isStr(data.titleBn, 2, 160)
@@ -263,7 +280,10 @@ service cloud.firestore {
       allow update: if isValidId(applicationId)
         && isAdmin()
         && isValidApplication(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentClass', 'section', 'preferredDepartment', 'contactNumber', 'email',
+          'status', 'adminNotes', 'updatedAt'
+        ])
         && incoming().referenceNumber == existing().referenceNumber
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
@@ -325,6 +345,38 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // 4b. Articles & Stories (Full Admin CRUD)
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(articleId)
+        && isAdmin()
+        && isValidArticle(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
+          'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
+          'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
+          'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
+          'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(articleId)
+        && isAdmin()
+        && isValidArticle(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
+          'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
+          'imageUrl', 'isSample', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(articleId) && isAdmin();
     }
 
     // 5. Gallery Items

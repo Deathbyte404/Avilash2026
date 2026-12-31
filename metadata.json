@@ -1,6 +1,6 @@
 {
-  "name": "AVILASH — অভিলাষ",
-  "description": "Official website of AVILASH (অভিলাষ), the Cultural Club of Dinajpur Zilla School, Bangladesh — showcasing creative departments, events, notices, gallery, official rulebook, online membership applications, and live CMS administration.",
+  "name": "Avilash",
+  "description": "Official website of Avilash (অভিলাষ), the Cultural Club of Dinajpur Zilla School, Bangladesh — showcasing creative departments, articles, events, notices, gallery, official rulebook, online membership applications, and live CMS administration.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

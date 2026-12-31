@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Menu, Search, X, Globe, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { AVILASH_LOGO_URL } from '../data/seedData';
+import { AvilashCircularLogo } from './HeritageOrnament';
 import type { PageRoute } from '../types';
 
 const NAV_ITEMS: { route: PageRoute; labelEn: string; labelBn: string }[] = [
   { route: '/', labelEn: 'Home', labelBn: 'হোম' },
   { route: '/about', labelEn: 'About', labelBn: 'পরিচিতি' },
-  { route: '/activities', labelEn: 'Activities', labelBn: 'কার্যক্রম' },
   { route: '/departments', labelEn: 'Departments', labelBn: 'বিভাগসমূহ' },
+  { route: '/articles', labelEn: 'Articles', labelBn: 'প্রবন্ধ' },
   { route: '/events', labelEn: 'Events', labelBn: 'অনুষ্ঠান' },
   { route: '/gallery', labelEn: 'Gallery', labelBn: 'গ্যালারি' },
   { route: '/team', labelEn: 'Team', labelBn: 'দল' },
@@ -35,15 +35,10 @@ export function Navbar() {
           className="flex items-center gap-2.5 text-left shrink-0 focus-visible:outline-2 focus-visible:outline-[#C6A15B] cursor-pointer"
           aria-label="Go to Avilash Home"
         >
-          <img
-            src={AVILASH_LOGO_URL}
-            alt="Avilash Official Logo"
-            referrerPolicy="no-referrer"
-            className="h-10 sm:h-11 w-auto object-contain shrink-0 mix-blend-multiply"
-          />
+          <AvilashCircularLogo sizeClass="w-10 h-10 sm:w-11 sm:h-11" alt="Avilash Official Logo" />
           <div className="flex flex-col leading-tight">
             <span className="font-serif-display font-bold text-base sm:text-lg tracking-wide text-[#641E32] whitespace-nowrap">
-              AVILASH
+              Avilash
             </span>
             <span className="font-bengali-serif text-xs text-[#7B1E13] whitespace-nowrap">
               অভিলাষ
@@ -53,7 +48,7 @@ export function Navbar() {
 
         {/* Center: Navigation Links */}
         <nav
-          className="hidden xl:flex items-center gap-5 text-[13px] font-medium text-[#3D1425]"
+          className="hidden xl:flex items-center gap-4 text-[13px] font-medium text-[#3D1425]"
           aria-label="Primary Navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -146,6 +141,17 @@ export function Navbar() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => handleNav('/activities')}
+              className={`w-full text-left px-3 py-2.5 rounded-md text-sm transition-colors cursor-pointer ${
+                route === '/activities'
+                  ? 'bg-[#641E32] text-[#F8F3E9] font-semibold'
+                  : 'text-[#3D1425] hover:bg-[#F3EAD7]'
+              }`}
+            >
+              {lang === 'bn' ? 'কার্যক্রম' : 'Activities'}
+            </button>
             <button
               type="button"
               onClick={() => handleNav('/rulebook')}

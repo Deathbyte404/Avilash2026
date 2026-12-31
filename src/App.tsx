@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
 import { ActivitiesPage, DepartmentsPage } from './pages/ActivitiesDepartmentsPages';
 import { EventsPage, GalleryPage } from './pages/EventsGalleryPages';
+import { ArticlesPage } from './pages/ArticlesPage';
 import { AchievementsPage, ContactPage, NoticesPage, TeamPage } from './pages/CommunityPages';
 import { RulebookPage } from './pages/RulebookPage';
 import { JoinPage } from './pages/JoinPage';
@@ -68,6 +69,8 @@ function AppShell() {
         return <DepartmentsPage />;
       case '/events':
         return <EventsPage />;
+      case '/articles':
+        return <ArticlesPage />;
       case '/gallery':
         return <GalleryPage />;
       case '/team':

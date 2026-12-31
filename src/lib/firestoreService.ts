@@ -20,6 +20,7 @@ import {
 import {
   DEFAULT_SITE_CONTENT,
   INITIAL_SAMPLE_ACHIEVEMENTS,
+  INITIAL_SAMPLE_ARTICLES,
   INITIAL_SAMPLE_EVENTS,
   INITIAL_SAMPLE_GALLERY,
   INITIAL_SAMPLE_NOTICES,
@@ -28,6 +29,7 @@ import {
 import type {
   AchievementItem,
   AdminUser,
+  ArticleItem,
   ClubMember,
   ContactMessage,
   CulturalEvent,
@@ -45,7 +47,6 @@ function makeDocId(prefix: string): string {
 
 // ---- Site Content ----
 export async function fetchSiteContent(): Promise<SiteContent> {
-  const path = 'siteContent/main';
   try {
     const snap = await getDoc(doc(db, 'siteContent', 'main'));
     if (snap.exists()) {
@@ -55,6 +56,22 @@ export async function fetchSiteContent(): Promise<SiteContent> {
   } catch (error) {
     console.warn('Using default site content (document not yet published):', error);
     return DEFAULT_SITE_CONTENT;
+  }
+}
+
+export async function fetchSiteContentWithStatus(): Promise<{ content: SiteContent; exists: boolean }> {
+  try {
+    const snap = await getDoc(doc(db, 'siteContent', 'main'));
+    if (snap.exists()) {
+      return {
+        content: { ...DEFAULT_SITE_CONTENT, ...(snap.data() as Partial<SiteContent>) },
+        exists: true,
+      };
+    }
+    return { content: DEFAULT_SITE_CONTENT, exists: false };
+  } catch (error) {
+    console.warn('Using default site content (document not yet published):', error);
+    return { content: DEFAULT_SITE_CONTENT, exists: false };
   }
 }
 
@@ -79,6 +96,18 @@ export async function fetchPublishedEvents(): Promise<CulturalEvent[]> {
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CulturalEvent, 'id'>) }));
   } catch (error) {
     console.warn('Events fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedArticles(): Promise<ArticleItem[]> {
+  try {
+    const q = query(collection(db, 'articles'), where('published', '==', true), limit(50));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ArticleItem, 'id'>) }));
+    return items.sort((a, b) => (b.dateLabel || '').localeCompare(a.dateLabel || ''));
+  } catch (error) {
+    console.warn('Articles fallback:', error);
     return [];
   }
 }
@@ -278,6 +307,34 @@ export async function updateApplicationAdmin(
   }
 }
 
+export async function updateApplicationDetailsAdmin(
+  id: string,
+  updates: {
+    status: 'pending' | 'approved' | 'rejected';
+    adminNotes: string;
+    studentClass: string;
+    section: string;
+    preferredDepartment: string;
+    contactNumber: string;
+    email: string;
+  }
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'applications', id), {
+      status: updates.status,
+      adminNotes: updates.adminNotes.slice(0, 1500),
+      studentClass: updates.studentClass.trim().slice(0, 20),
+      section: updates.section.trim().slice(0, 20),
+      preferredDepartment: updates.preferredDepartment.trim().slice(0, 80),
+      contactNumber: updates.contactNumber.trim().slice(0, 24),
+      email: updates.email.trim().slice(0, 180),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `applications/${id}`);
+  }
+}
+
 export async function deleteApplicationAdmin(id: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'applications', id));
@@ -316,6 +373,36 @@ export async function createMemberFromApplication(app: MembershipApplication): P
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `members/${id}`);
+  }
+}
+
+export async function updateMemberAdmin(
+  id: string,
+  updates: {
+    fullName: string;
+    studentClass: string;
+    section: string;
+    department: string;
+    contactNumber: string;
+    email: string;
+    joinedLabel: string;
+    active: boolean;
+  }
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'members', id), {
+      fullName: updates.fullName.trim().slice(0, 120),
+      studentClass: updates.studentClass.trim().slice(0, 20),
+      section: updates.section.trim().slice(0, 20),
+      department: updates.department.trim().slice(0, 80),
+      contactNumber: updates.contactNumber.trim().slice(0, 24),
+      email: updates.email.trim().slice(0, 180),
+      joinedLabel: updates.joinedLabel.trim().slice(0, 60),
+      active: Boolean(updates.active),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `members/${id}`);
   }
 }
 
@@ -389,6 +476,21 @@ export async function upsertAdminDoc<T extends Record<string, unknown>>(
   }
 }
 
+export async function togglePublishedAdmin(
+  colName: string,
+  id: string,
+  published: boolean
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, colName, id), {
+      published,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${colName}/${id}`);
+  }
+}
+
 export async function deleteAdminDoc(colName: string, id: string): Promise<void> {
   try {
     await deleteDoc(doc(db, colName, id));
@@ -411,6 +513,14 @@ export async function seedInitialContentToFirestore(uid: string): Promise<void> 
     INITIAL_SAMPLE_EVENTS.forEach((ev, idx) => {
       batch.set(doc(db, 'events', `sample-event-${idx + 1}`), {
         ...ev,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    INITIAL_SAMPLE_ARTICLES.forEach((art, idx) => {
+      batch.set(doc(db, 'articles', `sample-article-${idx + 1}`), {
+        ...art,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

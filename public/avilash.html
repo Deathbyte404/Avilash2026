@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AVILASH — অভিলাষ | Official Cultural Club of Dinajpur Zilla School</title>
-  <meta name="description" content="AVILASH (অভিলাষ) — Official Cultural Club of Dinajpur Zilla School, Bangladesh. Where Dreams Find Their Expression." />
-  <link rel="icon" type="image/png" href="/assets/aistudio/avilash_0bb796b3.png" />
+  <title>Avilash</title>
+  <meta name="description" content="Avilash (অভিলাষ) — Official Cultural Club of Dinajpur Zilla School, Bangladesh. Where Dreams Find Their Expression." />
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
@@ -129,7 +130,7 @@
       border: 0;
       flex-shrink: 0;
     }
-    .brand img { height: 42px; width: auto; mix-blend-mode: multiply; }
+    .brand img { height: 42px; width: 42px; border-radius: 50%; object-fit: contain; background: var(--ivory); border: 1.5px solid rgba(198, 161, 91, 0.75); flex-shrink: 0; }
     .brand-text { display: flex; flex-direction: column; text-align: left; line-height: 1.15; }
     .brand-en { font-family: var(--font-display-en); font-weight: 700; font-size: 1.05rem; color: var(--burgundy); letter-spacing: 0.04em; }
     .brand-bn { font-family: var(--font-display-bn); font-size: 0.78rem; color: var(--rulebook-maroon); }
@@ -337,8 +338,8 @@
       padding: 48px 20px 26px;
     }
     .footer-grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; }
-    .footer-logo { background: var(--ivory); display: inline-flex; padding: 6px; border-radius: 5px; }
-    .footer-logo img { height: 48px; width: auto; mix-blend-mode: multiply; }
+    .footer-logo { background: var(--ivory); display: inline-flex; width: 58px; height: 58px; border-radius: 50%; overflow: hidden; border: 1.5px solid rgba(198, 161, 91, 0.8); align-items: center; justify-content: center; }
+    .footer-logo img { width: 100%; height: 100%; object-fit: contain; }
     footer h4 { color: var(--gold); font-family: var(--font-display-en); font-size: 0.88rem; margin-bottom: 12px; }
     footer a { display: block; color: rgba(243, 234, 215, 0.85); text-decoration: none; font-size: 0.84rem; margin-bottom: 7px; }
     footer a:hover { color: var(--gold); }
@@ -368,15 +369,15 @@
 </head>
 <body>
   <div class="watermark" aria-hidden="true">
-    <img src="/assets/aistudio/avilash_0bb796b3.png" alt="" onerror="this.style.display='none'" />
+    <img src="/avilash-logo-circle.png" alt="" style="border-radius:50%;object-fit:contain;" onerror="this.style.display='none'" />
   </div>
 
   <header>
     <div class="nav-wrap">
       <button class="brand" onclick="navigate('home')" aria-label="Avilash Home">
-        <img src="/assets/aistudio/avilash_0bb796b3.png" alt="Avilash Logo" onerror="this.style.display='none'" />
+        <img src="/avilash-logo-circle.png" alt="Avilash Logo" onerror="this.style.display='none'" />
         <span class="brand-text">
-          <span class="brand-en">AVILASH</span>
+          <span class="brand-en">Avilash</span>
           <span class="brand-bn">অভিলাষ</span>
         </span>
       </button>
@@ -740,9 +741,9 @@
     <div class="footer-grid">
       <div>
         <div class="footer-logo">
-          <img src="/assets/aistudio/avilash_0bb796b3.png" alt="Avilash Logo" onerror="this.parentElement.style.display='none'" />
+          <img src="/avilash-logo-circle.png" alt="Avilash Logo" onerror="this.parentElement.style.display='none'" />
         </div>
-        <h4 style="font-size:1.3rem;color:var(--ivory);margin-top:12px;margin-bottom:2px;">AVILASH</h4>
+        <h4 style="font-size:1.3rem;color:var(--ivory);margin-top:12px;margin-bottom:2px;">Avilash</h4>
         <p class="bn-serif" style="color:var(--gold);margin-bottom:10px;">অভিলাষ</p>
         <p style="font-size:0.84rem;color:rgba(243,234,215,0.85);line-height:1.6;">The Official Cultural Club of Dinajpur Zilla School.</p>
       </div>

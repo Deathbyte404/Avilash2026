@@ -14,7 +14,7 @@ interface SearchResult {
 }
 
 export function SearchModal() {
-  const { searchOpen, setSearchOpen, navigate, events, notices, achievements, lang } = useApp();
+  const { searchOpen, setSearchOpen, navigate, events, articles, notices, achievements, lang } = useApp();
   const [query, setQuery] = useState('');
 
   const results = useMemo<SearchResult[]>(() => {
@@ -51,6 +51,23 @@ export function SearchModal() {
           subtitle: ev.dateLabel,
           category: lang === 'bn' ? 'অনুষ্ঠান' : 'Event',
           route: '/events',
+        });
+      }
+    });
+
+    articles.forEach((art) => {
+      if (
+        art.titleEn.toLowerCase().includes(q) ||
+        art.titleBn.includes(q) ||
+        art.summaryEn.toLowerCase().includes(q) ||
+        art.contentEn.toLowerCase().includes(q) ||
+        art.category.toLowerCase().includes(q)
+      ) {
+        items.push({
+          title: lang === 'bn' ? art.titleBn : art.titleEn,
+          subtitle: `${art.category} · ${art.dateLabel}`,
+          category: lang === 'bn' ? 'প্রবন্ধ' : 'Article',
+          route: '/articles',
         });
       }
     });
@@ -99,7 +116,7 @@ export function SearchModal() {
     });
 
     return items.slice(0, 12);
-  }, [query, events, notices, achievements, lang]);
+  }, [query, events, articles, notices, achievements, lang]);
 
   if (!searchOpen) return null;
 

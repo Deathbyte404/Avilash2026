@@ -6,6 +6,7 @@ export type PageRoute =
   | '/activities'
   | '/departments'
   | '/events'
+  | '/articles'
   | '/gallery'
   | '/team'
   | '/achievements'
@@ -75,6 +76,33 @@ export interface CulturalEvent {
   venue: string;
   descriptionEn: string;
   descriptionBn: string;
+  imageUrl: string;
+  isSample: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ArticleCategory =
+  | 'Culture'
+  | 'Theatre'
+  | 'Music'
+  | 'Dance'
+  | 'Literature'
+  | 'Campus Stories'
+  | 'Announcements';
+
+export interface ArticleItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: ArticleCategory;
+  author: string;
+  dateLabel: string;
+  summaryEn: string;
+  summaryBn: string;
+  contentEn: string;
+  contentBn: string;
   imageUrl: string;
   isSample: boolean;
   published: boolean;

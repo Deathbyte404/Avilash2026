@@ -1,5 +1,6 @@
 import type {
   AchievementItem,
+  ArticleItem,
   CulturalEvent,
   Department,
   GalleryItem,
@@ -9,6 +10,7 @@ import type {
 } from '../types';
 
 export const AVILASH_LOGO_URL = '/assets/aistudio/avilash_0bb796b3.png';
+export const AVILASH_LOGO_CIRCLE_URL = '/avilash-logo-circle.png';
 
 export const CULTURAL_IMAGES = {
   hero: '/src/assets/images/hero_cultural_stage_1798632556780.jpg',
@@ -422,6 +424,45 @@ export const INITIAL_SAMPLE_ACHIEVEMENTS: Omit<AchievementItem, 'id'>[] = [
     descriptionBn:
       'এখানে কেবল যাচাইকৃত পুরস্কার ও স্বীকৃতি প্রকাশ করা উচিত। অ্যাডমিন প্যানেল থেকে প্রকৃত তথ্য ও সনদপত্র যুক্ত করুন।',
     imageUrl: CULTURAL_IMAGES.arts,
+    isSample: true,
+    published: true,
+  },
+];
+
+export const INITIAL_SAMPLE_ARTICLES: Omit<ArticleItem, 'id'>[] = [
+  {
+    titleEn: 'Sample: The Meaning of Avilash in Student Culture',
+    titleBn: 'নমুনা: শিক্ষার্থী সংস্কৃতিতে অভিলাষের তাৎপর্য',
+    category: 'Culture',
+    author: 'Editorial Board',
+    dateLabel: '2026-01-15',
+    summaryEn:
+      'A sample editorial article exploring how creative clubs build confidence, empathy, and teamwork among students. Edit or replace this entry anytime from Admin Panel → Articles.',
+    summaryBn:
+      'সৃজনশীল সাংস্কৃতিক চর্চা কীভাবে শিক্ষার্থীদের আত্মবিশ্বাস, সহমর্মিতা ও দলগত চেতনা গড়ে তোলে—তা নিয়ে একটি নমুনা প্রবন্ধ। অ্যাডমিন প্যানেল থেকে যেকোনো সময় পরিবর্তন বা মুছে ফেলা যাবে।',
+    contentEn:
+      'This is a clearly labeled sample article demonstrating how published editorial stories appear on Avilash. From rehearsal rooms to auditorium stages, cultural practice invites students to listen thoughtfully, express ideas with grace, and celebrate Bengali heritage together.\n\nAdministrators can edit the title, summary, full body, image, category, publication date, and visibility status directly from the Admin Panel without touching any code.',
+    contentBn:
+      'এটি একটি নমুনা প্রবন্ধ, যা অ্যাডমিন প্যানেল থেকে প্রকাশ করার পর ওয়েবসাইটে কীভাবে দেখাবে তা প্রদর্শন করে। মহড়া কক্ষ থেকে শুরু করে বিদ্যালয়ের মঞ্চ পর্যন্ত সাংস্কৃতিক চর্চা শিক্ষার্থীদের সহমর্মিতা, শৃঙ্খলা ও সৃজনশীল আত্মবিশ্বাস গড়ে তোলে।\n\nপ্রশাসকরা অ্যাডমিন প্যানেল থেকে সরাসরি শিরোনাম, সারসংক্ষেপ, মূল লেখা, ছবি, বিভাগ ও প্রকাশের তারিখ হালনাগাদ করতে পারবেন।',
+    imageUrl: CULTURAL_IMAGES.hero,
+    isSample: true,
+    published: true,
+  },
+  {
+    titleEn: 'Sample: Preparing for Your First Stage Performance',
+    titleBn: 'নমুনা: প্রথম মঞ্চ পরিবেশনার প্রস্তুতি',
+    category: 'Theatre',
+    author: 'Editorial Board',
+    dateLabel: '2026-02-01',
+    summaryEn:
+      'Practical tips on voice projection, posture, and calming stage nerves before stepping into the spotlight.',
+    summaryBn:
+      'মঞ্চে ওঠার আগে কণ্ঠ নিয়ন্ত্রণ, দেহভঙ্গি ও আত্মবিশ্বাস ধরে রাখার কয়েকটি সহজ অনুশীলন।',
+    contentEn:
+      'Every memorable performance starts with steady preparation and supportive peers. Focus on clear breathing, slow articulation during rehearsals, and knowing the cue transitions for your team.\n\nRemember the core pledge of Avilash: we work together not to defeat one another, but to lift each other\'s talents forward.',
+    contentBn:
+      'প্রতিটি সুন্দর পরিবেশনার পেছনে থাকে নিয়মিত অনুশীলন ও সহকর্মীদের সহযোগিতা। মহড়ার সময় স্পষ্ট উচ্চারণ, স্বাভাবিক শ্বাস-প্রশ্বাস এবং দলের সবার সঙ্গে সমন্বয় বজায় রাখার চেষ্টা করুন।\n\nঅভিলাষের মূল অঙ্গীকার মনে রাখুন: আমরা একে অপরকে হারানোর জন্য নয়, একে অপরের প্রতিভাকে এগিয়ে নেওয়ার জন্য একসাথে কাজ করি।',
+    imageUrl: CULTURAL_IMAGES.theatre,
     isSample: true,
     published: true,
   },

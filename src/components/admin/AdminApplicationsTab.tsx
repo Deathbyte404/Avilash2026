@@ -1,5 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Eye, Search, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Download,
+  Eye,
+  Save,
+  Search,
+  Trash2,
+  UserPlus,
+  X,
+  XCircle,
+} from 'lucide-react';
 import {
   ALLOWED_CLASSES,
   applicationsToCsv,
@@ -9,7 +20,7 @@ import {
 import {
   createMemberFromApplication,
   deleteApplicationAdmin,
-  updateApplicationAdmin,
+  updateApplicationDetailsAdmin,
 } from '../../lib/firestoreService';
 import { DEPARTMENTS } from '../../data/seedData';
 import type { ApplicationStatus, MembershipApplication } from '../../types';
@@ -18,10 +29,12 @@ const DEPT_NAMES = DEPARTMENTS.map((d) => d.nameEn.replace(' Department', ''));
 
 export function AdminApplicationsTab({
   applications,
+  existingMemberAppIds,
   onRefresh,
   onFeedback,
 }: {
   applications: MembershipApplication[];
+  existingMemberAppIds: Set<string>;
   onRefresh: () => Promise<void>;
   onFeedback: (msg: string, isError?: boolean) => void;
 }) {
@@ -31,7 +44,14 @@ export function AdminApplicationsTab({
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeApp, setActiveApp] = useState<MembershipApplication | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
+  const [classDraft, setClassDraft] = useState('');
+  const [sectionDraft, setSectionDraft] = useState('');
+  const [deptDraft, setDeptDraft] = useState('');
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [emailDraft, setEmailDraft] = useState('');
+  const [statusDraft, setStatusDraft] = useState<ApplicationStatus>('pending');
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const filtered = useMemo(
     () => filterApplications(applications, search, classFilter, deptFilter, statusFilter),
@@ -53,38 +73,83 @@ export function AdminApplicationsTab({
   const openDetails = (app: MembershipApplication) => {
     setActiveApp(app);
     setNotesDraft(app.adminNotes || '');
+    setClassDraft(app.studentClass);
+    setSectionDraft(app.section);
+    setDeptDraft(app.preferredDepartment);
+    setPhoneDraft(app.contactNumber);
+    setEmailDraft(app.email || '');
+    setStatusDraft(app.status);
   };
 
-  const handleStatusChange = async (
+  const applyUpdate = async (
     app: MembershipApplication,
     nextStatus: ApplicationStatus,
-    alsoAddMember = false
+    alsoAddMember = false,
+    overrides?: {
+      studentClass: string;
+      section: string;
+      preferredDepartment: string;
+      contactNumber: string;
+      email: string;
+      adminNotes: string;
+    }
   ) => {
+    const payload = overrides || {
+      studentClass: app.studentClass,
+      section: app.section,
+      preferredDepartment: app.preferredDepartment,
+      contactNumber: app.contactNumber,
+      email: app.email || '',
+      adminNotes: app.adminNotes || '',
+    };
+
     setSaving(true);
+    setBusyId(app.id);
     try {
-      await updateApplicationAdmin(app.id, nextStatus, notesDraft);
+      await updateApplicationDetailsAdmin(app.id, {
+        status: nextStatus,
+        ...payload,
+      });
+
+      let addedMemberMsg = '';
       if (alsoAddMember && nextStatus === 'approved') {
-        await createMemberFromApplication(app);
+        if (!existingMemberAppIds.has(app.id)) {
+          await createMemberFromApplication({
+            ...app,
+            studentClass: payload.studentClass,
+            section: payload.section,
+            preferredDepartment: payload.preferredDepartment,
+            contactNumber: payload.contactNumber,
+            email: payload.email,
+          });
+          addedMemberMsg = ' and added to Members directory';
+        } else {
+          addedMemberMsg = ' (already in Members directory)';
+        }
       }
+
       await onRefresh();
-      setActiveApp((prev) =>
-        prev ? { ...prev, status: nextStatus, adminNotes: notesDraft } : null
-      );
-      onFeedback(
-        alsoAddMember
-          ? `Application ${app.referenceNumber} approved and added to Members directory.`
-          : `Application ${app.referenceNumber} marked as ${nextStatus}.`
-      );
+      if (activeApp && activeApp.id === app.id) {
+        setActiveApp({
+          ...app,
+          ...payload,
+          status: nextStatus,
+        });
+        setStatusDraft(nextStatus);
+      }
+      onFeedback(`Application ${app.referenceNumber} marked as ${nextStatus}${addedMemberMsg}.`);
     } catch (err) {
       onFeedback(formatErrorForUser(err), true);
     } finally {
       setSaving(false);
+      setBusyId(null);
     }
   };
 
   const handleDelete = async (app: MembershipApplication) => {
     if (!window.confirm(`Permanently delete application ${app.referenceNumber}?`)) return;
     setSaving(true);
+    setBusyId(app.id);
     try {
       await deleteApplicationAdmin(app.id);
       await onRefresh();
@@ -94,7 +159,14 @@ export function AdminApplicationsTab({
       onFeedback(formatErrorForUser(err), true);
     } finally {
       setSaving(false);
+      setBusyId(null);
     }
+  };
+
+  const statusBadgeClass = (s: ApplicationStatus) => {
+    if (s === 'approved') return 'bg-[#1E523A]/15 text-[#1E523A]';
+    if (s === 'rejected') return 'bg-[#7B1E13]/15 text-[#7B1E13]';
+    return 'bg-[#C6A15B]/25 text-[#641E32]';
   };
 
   return (
@@ -162,56 +234,93 @@ export function AdminApplicationsTab({
         </button>
       </div>
 
-      {/* Table */}
-      <div className="bg-[#FCF9F2] border border-[#7B1E13]/25 rounded-sm overflow-x-auto">
+      {/* Applications List — visible inline approval controls with NO horizontal scroll cutoff */}
+      <div className="bg-[#FCF9F2] border border-[#7B1E13]/25 rounded-sm overflow-hidden">
         {filtered.length === 0 ? (
           <p className="text-sm text-[#5A4A42] p-10 text-center">
             No membership applications found matching your filters.
           </p>
         ) : (
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
-            <thead>
-              <tr className="bg-[#F3EAD7] border-b border-[#7B1E13]/20 text-[#3D1425]">
-                <th className="py-3 px-4 font-semibold">Reference</th>
-                <th className="py-3 px-4 font-semibold">Student</th>
-                <th className="py-3 px-4 font-semibold">Class / Roll</th>
-                <th className="py-3 px-4 font-semibold">Department</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#7B1E13]/15">
-              {filtered.map((app) => (
-                <tr key={app.id} className="hover:bg-[#F8F3E9]/80">
-                  <td className="py-3 px-4 font-mono text-xs tabular-nums text-[#641E32]">
-                    {app.referenceNumber}
-                  </td>
-                  <td className="py-3 px-4 font-medium text-[#202020]">{app.fullName}</td>
-                  <td className="py-3 px-4 text-[#4A3B35] tabular-nums">
-                    {app.studentClass} ({app.section}) · Roll {app.studentId}
-                  </td>
-                  <td className="py-3 px-4 text-[#4A3B35]">{app.preferredDepartment}</td>
-                  <td className="py-3 px-4 capitalize font-medium text-[#3D1425]">
-                    {app.status}
-                  </td>
-                  <td className="py-3 px-4 text-right">
+          <div className="divide-y divide-[#7B1E13]/15">
+            {filtered.map((app) => {
+              const isBusy = busyId === app.id;
+              const isMemberAdded = existingMemberAppIds.has(app.id);
+              return (
+                <div
+                  key={app.id}
+                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-[#F8F3E9]/80"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs tabular-nums font-semibold text-[#641E32]">
+                        {app.referenceNumber}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded ${statusBadgeClass(
+                          app.status
+                        )}`}
+                      >
+                        {app.status}
+                      </span>
+                      {isMemberAdded ? (
+                        <span className="px-2 py-0.5 text-[10px] font-semibold bg-[#1E523A]/10 text-[#1E523A] rounded">
+                          In Members
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-sm font-semibold text-[#202020]">{app.fullName}</p>
+                    <p className="text-xs text-[#4A3B35] tabular-nums">
+                      {app.studentClass} ({app.section}) · Roll {app.studentId} ·{' '}
+                      {app.preferredDepartment} · {app.contactNumber}
+                    </p>
+                  </div>
+
+                  {/* Direct, Always-Visible Approval & Management Buttons */}
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => applyUpdate(app, 'approved', true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[#1E523A] text-white hover:bg-[#17412E] rounded cursor-pointer disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => applyUpdate(app, 'pending', false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/25 hover:bg-[#E7D8BA] rounded cursor-pointer disabled:opacity-50"
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      Pending
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => applyUpdate(app, 'rejected', false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-[#7B1E13] text-white hover:bg-[#61160E] rounded cursor-pointer disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      Reject
+                    </button>
                     <button
                       type="button"
                       onClick={() => openDetails(app)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-[#7B1E13]/30 hover:bg-[#641E32] hover:text-[#F8F3E9] rounded cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#7B1E13]/30 text-[#641E32] hover:bg-[#641E32] hover:text-[#F8F3E9] rounded cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      Review
+                      Review / Edit
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 
-      {/* Review Modal */}
+      {/* Review & Edit Modal */}
       {activeApp ? (
         <div
           className="fixed inset-0 z-50 bg-[#202020]/65 flex items-center justify-center p-4"
@@ -219,8 +328,8 @@ export function AdminApplicationsTab({
           aria-modal="true"
           aria-label={`Application ${activeApp.referenceNumber}`}
         >
-          <div className="bg-[#FCF9F2] border border-[#7B1E13]/40 rounded-md max-w-2xl w-full max-h-[88vh] overflow-y-auto shadow-2xl">
-            <div className="px-6 py-4 bg-[#641E32] text-[#F8F3E9] flex items-center justify-between">
+          <div className="bg-[#FCF9F2] border border-[#7B1E13]/40 rounded-md max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="sticky top-0 z-10 px-6 py-4 bg-[#641E32] text-[#F8F3E9] flex items-center justify-between">
               <div>
                 <p className="text-xs text-[#E7CD91] tabular-nums">{activeApp.referenceNumber}</p>
                 <h3 className="text-lg font-serif-display font-semibold">{activeApp.fullName}</h3>
@@ -235,26 +344,13 @@ export function AdminApplicationsTab({
               </button>
             </div>
             <div className="p-6 space-y-5 text-sm">
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F3EAD7]/70 p-4 rounded-sm border border-[#7B1E13]/15">
+              {/* Read-Only Submission Info */}
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F3EAD7]/70 p-4 rounded-sm border border-[#7B1E13]/15">
                 <div>
-                  <dt className="text-xs text-[#7B1E13]">Class / Section / Roll</dt>
-                  <dd className="font-semibold">
-                    {activeApp.studentClass} ({activeApp.section}) · Roll {activeApp.studentId}
-                  </dd>
+                  <dt className="text-xs text-[#7B1E13]">Student ID / Roll</dt>
+                  <dd className="font-semibold tabular-nums">{activeApp.studentId}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#7B1E13]">Contact Number</dt>
-                  <dd className="font-semibold tabular-nums">{activeApp.contactNumber}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#7B1E13]">Email</dt>
-                  <dd>{activeApp.email || 'Not provided'}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#7B1E13]">Preferred Department</dt>
-                  <dd className="font-semibold">{activeApp.preferredDepartment}</dd>
-                </div>
-                <div className="sm:col-span-2">
                   <dt className="text-xs text-[#7B1E13]">Interests</dt>
                   <dd>{activeApp.interests.join(', ')}</dd>
                 </div>
@@ -271,6 +367,92 @@ export function AdminApplicationsTab({
                   <dd>{activeApp.skillsToDevelop}</dd>
                 </div>
               </dl>
+
+              {/* Editable Permitted Application Fields */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Class
+                  </label>
+                  <select
+                    value={classDraft}
+                    onChange={(e) => setClassDraft(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  >
+                    {ALLOWED_CLASSES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Section
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={sectionDraft}
+                    onChange={(e) => setSectionDraft(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Preferred Department
+                  </label>
+                  <select
+                    value={deptDraft}
+                    onChange={(e) => setDeptDraft(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  >
+                    {DEPT_NAMES.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Application Status
+                  </label>
+                  <select
+                    value={statusDraft}
+                    onChange={(e) => setStatusDraft(e.target.value as ApplicationStatus)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Contact Number
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={phoneDraft}
+                    onChange={(e) => setPhoneDraft(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    maxLength={180}
+                    value={emailDraft}
+                    onChange={(e) => setEmailDraft(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+              </div>
 
               <div>
                 <label htmlFor="admin-notes" className="block text-xs font-semibold text-[#3D1425] mb-1.5">
@@ -291,8 +473,17 @@ export function AdminApplicationsTab({
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => handleStatusChange(activeApp, 'approved', true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1E523A] text-white rounded-md cursor-pointer disabled:opacity-60"
+                    onClick={() =>
+                      applyUpdate(activeApp, 'approved', true, {
+                        studentClass: classDraft,
+                        section: sectionDraft,
+                        preferredDepartment: deptDraft,
+                        contactNumber: phoneDraft,
+                        email: emailDraft,
+                        adminNotes: notesDraft,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#1E523A] text-white rounded-md cursor-pointer disabled:opacity-60"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     Approve &amp; Add Member
@@ -300,29 +491,74 @@ export function AdminApplicationsTab({
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => handleStatusChange(activeApp, 'pending')}
-                    className="px-3.5 py-2 text-xs font-medium bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/25 rounded-md cursor-pointer"
+                    onClick={() =>
+                      applyUpdate(activeApp, statusDraft, statusDraft === 'approved', {
+                        studentClass: classDraft,
+                        section: sectionDraft,
+                        preferredDepartment: deptDraft,
+                        contactNumber: phoneDraft,
+                        email: emailDraft,
+                        adminNotes: notesDraft,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] rounded-md cursor-pointer disabled:opacity-60"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    Save Changes
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      applyUpdate(activeApp, 'pending', false, {
+                        studentClass: classDraft,
+                        section: sectionDraft,
+                        preferredDepartment: deptDraft,
+                        contactNumber: phoneDraft,
+                        email: emailDraft,
+                        adminNotes: notesDraft,
+                      })
+                    }
+                    className="px-3 py-2 text-xs font-medium bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/25 rounded-md cursor-pointer"
                   >
                     Mark Pending
                   </button>
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => handleStatusChange(activeApp, 'rejected')}
-                    className="px-3.5 py-2 text-xs font-medium bg-[#7B1E13] text-white rounded-md cursor-pointer"
+                    onClick={() =>
+                      applyUpdate(activeApp, 'rejected', false, {
+                        studentClass: classDraft,
+                        section: sectionDraft,
+                        preferredDepartment: deptDraft,
+                        contactNumber: phoneDraft,
+                        email: emailDraft,
+                        adminNotes: notesDraft,
+                      })
+                    }
+                    className="px-3 py-2 text-xs font-medium bg-[#7B1E13] text-white rounded-md cursor-pointer"
                   >
                     Reject
                   </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleDelete(activeApp)}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs text-[#7B1E13] hover:bg-[#7B1E13]/10 rounded-md cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Delete
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveApp(null)}
+                    className="px-3 py-2 text-xs border border-[#7B1E13]/25 rounded-md cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleDelete(activeApp)}
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs text-[#7B1E13] hover:bg-[#7B1E13]/10 rounded-md cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                </div>
               </div>
             </div>
           </div>

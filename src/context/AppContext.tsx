@@ -5,15 +5,17 @@ import { authEmailToAdminId, normalizeAdminIdToEmail } from '../utils/validation
 import {
   fetchAdminRecord,
   fetchPublishedAchievements,
+  fetchPublishedArticles,
   fetchPublishedEvents,
   fetchPublishedGallery,
   fetchPublishedNotices,
   fetchPublishedTeam,
-  fetchSiteContent,
+  fetchSiteContentWithStatus,
 } from '../lib/firestoreService';
 import {
   DEFAULT_SITE_CONTENT,
   INITIAL_SAMPLE_ACHIEVEMENTS,
+  INITIAL_SAMPLE_ARTICLES,
   INITIAL_SAMPLE_EVENTS,
   INITIAL_SAMPLE_GALLERY,
   INITIAL_SAMPLE_NOTICES,
@@ -21,6 +23,7 @@ import {
 } from '../data/seedData';
 import type {
   AchievementItem,
+  ArticleItem,
   CulturalEvent,
   GalleryItem,
   Language,
@@ -36,6 +39,7 @@ const VALID_ROUTES = new Set<string>([
   '/activities',
   '/departments',
   '/events',
+  '/articles',
   '/gallery',
   '/team',
   '/achievements',
@@ -64,6 +68,7 @@ interface AppContextValue {
   setSearchOpen: (open: boolean) => void;
   siteContent: SiteContent;
   events: CulturalEvent[];
+  articles: ArticleItem[];
   gallery: GalleryItem[];
   notices: NoticeItem[];
   team: TeamProfile[];
@@ -100,6 +105,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [events, setEvents] = useState<CulturalEvent[]>(() =>
     INITIAL_SAMPLE_EVENTS.map((e, i) => ({ ...e, id: `sample-event-${i + 1}` }))
+  );
+  const [articles, setArticles] = useState<ArticleItem[]>(() =>
+    INITIAL_SAMPLE_ARTICLES.map((a, i) => ({ ...a, id: `sample-article-${i + 1}` }))
   );
   const [gallery, setGallery] = useState<GalleryItem[]>(() =>
     INITIAL_SAMPLE_GALLERY.map((g, i) => ({ ...g, id: `sample-gallery-${i + 1}` }))
@@ -158,26 +166,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshPublicData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [content, evs, gal, nots, tm, ach] = await Promise.all([
-        fetchSiteContent(),
+      const [{ content, exists }, evs, arts, gal, nots, tm, ach] = await Promise.all([
+        fetchSiteContentWithStatus(),
         fetchPublishedEvents(),
+        fetchPublishedArticles(),
         fetchPublishedGallery(),
         fetchPublishedNotices(),
         fetchPublishedTeam(),
         fetchPublishedAchievements(),
       ]);
       setSiteContent(content);
-      if (evs.length > 0) setEvents(evs);
-      if (gal.length > 0) setGallery(gal);
-      if (nots.length > 0) setNotices(nots);
-      if (tm.length > 0) setTeam(tm);
-      if (ach.length > 0) setAchievements(ach);
+      // Once Firestore siteContent/main exists (initialized via Admin Seed/Save), treat DB as source of truth
+      // so deleting or unpublishing the last record immediately reflects on the public website.
+      if (exists || evs.length > 0) setEvents(evs);
+      if (exists || arts.length > 0) setArticles(arts);
+      if (exists || gal.length > 0) setGallery(gal);
+      if (exists || nots.length > 0) setNotices(nots);
+      if (exists || tm.length > 0) setTeam(tm);
+      if (exists || ach.length > 0) setAchievements(ach);
     } finally {
       setDataLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    document.title = 'Avilash';
     testConnection().then(() => {
       refreshPublicData();
     });
@@ -249,6 +262,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSearchOpen,
         siteContent,
         events,
+        articles,
         gallery,
         notices,
         team,

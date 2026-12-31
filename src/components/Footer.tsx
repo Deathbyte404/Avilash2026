@@ -1,7 +1,7 @@
 import React from 'react';
 import { BookOpen, Facebook, Instagram, Youtube, Mail, MapPin, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { AVILASH_LOGO_URL } from '../data/seedData';
+import { AvilashCircularLogo } from './HeritageOrnament';
 import type { PageRoute } from '../types';
 
 export function Footer() {
@@ -12,6 +12,7 @@ export function Footer() {
     { route: '/about', en: 'About', bn: 'পরিচিতি' },
     { route: '/activities', en: 'Activities', bn: 'কার্যক্রম' },
     { route: '/departments', en: 'Departments', bn: 'বিভাগসমূহ' },
+    { route: '/articles', en: 'Articles', bn: 'প্রবন্ধ' },
     { route: '/events', en: 'Events', bn: 'অনুষ্ঠান' },
     { route: '/gallery', en: 'Gallery', bn: 'গ্যালারি' },
     { route: '/achievements', en: 'Achievements', bn: 'অর্জন' },
@@ -33,17 +34,13 @@ export function Footer() {
           {/* Brand Column */}
           <div className="md:col-span-5">
             <div className="flex items-center gap-3 mb-4">
-              <div className="bg-[#F8F3E9] p-1.5 rounded-md shrink-0">
-                <img
-                  src={AVILASH_LOGO_URL}
-                  alt="Avilash Cultural Club Logo"
-                  referrerPolicy="no-referrer"
-                  className="h-12 w-auto object-contain"
-                />
-              </div>
+              <AvilashCircularLogo
+                sizeClass="w-14 h-14 shadow-sm"
+                alt="Avilash Cultural Club Logo"
+              />
               <div>
                 <p className="font-serif-display text-2xl font-bold tracking-wider text-[#F8F3E9]">
-                  AVILASH
+                  Avilash
                 </p>
                 <p className="font-bengali-serif text-lg text-[#C6A15B]">অভিলাষ</p>
               </div>

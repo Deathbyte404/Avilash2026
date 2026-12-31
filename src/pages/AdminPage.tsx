@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Award,
   Bell,
+  BookOpen,
   Calendar,
   ClipboardList,
   Database,
@@ -12,14 +13,17 @@ import {
   Lock,
   LogOut,
   Mail,
+  Pencil,
+  Save,
   Settings,
   ShieldCheck,
   Trash2,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { AVILASH_LOGO_URL, CULTURAL_IMAGES } from '../data/seedData';
+import { CULTURAL_IMAGES, DEPARTMENTS } from '../data/seedData';
 import { createSecondaryAdminAccount } from '../lib/firebase';
 import {
   addAdminRecord,
@@ -34,14 +38,17 @@ import {
   removeAdminRecord,
   seedInitialContentToFirestore,
   updateAdminRecord,
+  updateMemberAdmin,
 } from '../lib/firestoreService';
-import { authEmailToAdminId, formatErrorForUser } from '../utils/validation';
+import { ALLOWED_CLASSES, authEmailToAdminId, formatErrorForUser } from '../utils/validation';
+import { AvilashCircularLogo } from '../components/HeritageOrnament';
 import { AdminApplicationsTab } from '../components/admin/AdminApplicationsTab';
 import { AdminContentCrudTab } from '../components/admin/AdminContentCrudTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
 import type {
   AchievementItem,
   AdminUser,
+  ArticleItem,
   ClubMember,
   ContactMessage,
   CulturalEvent,
@@ -51,10 +58,13 @@ import type {
   TeamProfile,
 } from '../types';
 
+const DEPT_NAMES = DEPARTMENTS.map((d) => d.nameEn.replace(' Department', ''));
+
 type AdminTab =
   | 'overview'
   | 'applications'
   | 'members'
+  | 'articles'
   | 'events'
   | 'gallery'
   | 'notices'
@@ -91,6 +101,7 @@ export function AdminPage() {
 
   const [applications, setApplications] = useState<MembershipApplication[]>([]);
   const [members, setMembers] = useState<ClubMember[]>([]);
+  const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [events, setEvents] = useState<CulturalEvent[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -98,6 +109,20 @@ export function AdminPage() {
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
+
+  // Member edit modal state
+  const [editingMember, setEditingMember] = useState<ClubMember | null>(null);
+  const [memberDraft, setMemberDraft] = useState({
+    fullName: '',
+    studentClass: '',
+    section: '',
+    department: '',
+    contactNumber: '',
+    email: '',
+    joinedLabel: '',
+    active: true,
+  });
+  const [savingMember, setSavingMember] = useState(false);
 
   // New Admin / Owner account form (accessible to both Owner and Admin)
   const [newAdminId, setNewAdminId] = useState('');
@@ -116,9 +141,10 @@ export function AdminPage() {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const [apps, mbrs, evs, gal, nots, tm, ach, msgs, adms] = await Promise.all([
+      const results = await Promise.allSettled([
         listApplicationsAdmin(),
         listMembersAdmin(),
+        listAllAdmin<ArticleItem>('articles'),
         listAllAdmin<CulturalEvent>('events'),
         listAllAdmin<GalleryItem>('gallery'),
         listAllAdmin<NoticeItem>('notices'),
@@ -127,16 +153,49 @@ export function AdminPage() {
         listContactMessagesAdmin(),
         listAdmins(),
       ]);
-      setApplications(apps);
-      setMembers(mbrs);
-      setEvents(evs);
-      setGallery(gal);
-      setNotices(nots);
-      setTeam(tm);
-      setAchievements(ach);
-      setMessages(msgs);
-      setAdmins(adms);
+
+      const [appsR, mbrsR, artsR, evsR, galR, notsR, tmR, achR, msgsR, admsR] = results;
+      const failedLabels: string[] = [];
+
+      if (appsR.status === 'fulfilled') setApplications(appsR.value);
+      else failedLabels.push('applications');
+
+      if (mbrsR.status === 'fulfilled') setMembers(mbrsR.value);
+      else failedLabels.push('members');
+
+      if (artsR.status === 'fulfilled') setArticles(artsR.value);
+      else failedLabels.push('articles');
+
+      if (evsR.status === 'fulfilled') setEvents(evsR.value);
+      else failedLabels.push('events');
+
+      if (galR.status === 'fulfilled') setGallery(galR.value);
+      else failedLabels.push('gallery');
+
+      if (notsR.status === 'fulfilled') setNotices(notsR.value);
+      else failedLabels.push('notices');
+
+      if (tmR.status === 'fulfilled') setTeam(tmR.value);
+      else failedLabels.push('team');
+
+      if (achR.status === 'fulfilled') setAchievements(achR.value);
+      else failedLabels.push('achievements');
+
+      if (msgsR.status === 'fulfilled') setMessages(msgsR.value);
+      else failedLabels.push('messages');
+
+      if (admsR.status === 'fulfilled') setAdmins(admsR.value);
+      else failedLabels.push('admins');
+
       await refreshPublicData();
+
+      if (failedLabels.length > 0) {
+        const firstErr = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        showFeedback(
+          `Could not load ${failedLabels.join(', ')}. ${firstErr ? formatErrorForUser(firstErr.reason) : ''}`.trim(),
+          true
+        );
+      }
     } catch (err) {
       showFeedback(formatErrorForUser(err), true);
     } finally {
@@ -230,12 +289,12 @@ export function AdminPage() {
       <div className="relative z-10 min-h-[74vh] flex items-center justify-center px-5 py-16">
         <div className="max-w-md w-full bg-[#FCF9F2]/95 rulebook-outer-frame p-8 sm:p-10 rounded-sm">
           <div className="text-center mb-6">
-            <img
-              src={AVILASH_LOGO_URL}
-              alt="Avilash Logo"
-              referrerPolicy="no-referrer"
-              className="h-16 w-auto mx-auto mb-4 mix-blend-multiply"
-            />
+            <div className="flex justify-center mb-4">
+              <AvilashCircularLogo
+                sizeClass="w-20 h-20"
+                className="border-2 border-[#C6A15B]/75 shadow-sm"
+              />
+            </div>
             <h1 className="text-2xl font-serif-display font-semibold text-[#3D1425]">
               Avilash Admin Portal
             </h1>
@@ -358,11 +417,64 @@ export function AdminPage() {
   }
 
   const pendingCount = applications.filter((a) => a.status === 'pending').length;
+  const existingMemberAppIds = new Set(
+    members.map((m) => m.applicationId).filter(Boolean)
+  );
+
+  const openEditMember = (m: ClubMember) => {
+    setEditingMember(m);
+    setMemberDraft({
+      fullName: m.fullName,
+      studentClass: m.studentClass,
+      section: m.section,
+      department: m.department,
+      contactNumber: m.contactNumber,
+      email: m.email || '',
+      joinedLabel: m.joinedLabel || '',
+      active: Boolean(m.active),
+    });
+  };
+
+  const handleSaveMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember) return;
+    setSavingMember(true);
+    try {
+      await updateMemberAdmin(editingMember.id, memberDraft);
+      await refreshAdminData();
+      setEditingMember(null);
+      showFeedback(`Updated member profile for ${memberDraft.fullName}.`);
+    } catch (err) {
+      showFeedback(formatErrorForUser(err), true);
+    } finally {
+      setSavingMember(false);
+    }
+  };
+
+  const handleToggleMemberActive = async (m: ClubMember) => {
+    try {
+      await updateMemberAdmin(m.id, {
+        fullName: m.fullName,
+        studentClass: m.studentClass,
+        section: m.section,
+        department: m.department,
+        contactNumber: m.contactNumber,
+        email: m.email || '',
+        joinedLabel: m.joinedLabel || '',
+        active: !m.active,
+      });
+      await refreshAdminData();
+      showFeedback(`${m.fullName} marked as ${!m.active ? 'Active' : 'Inactive'}.`);
+    } catch (err) {
+      showFeedback(formatErrorForUser(err), true);
+    }
+  };
 
   const navItems: { key: AdminTab; label: string; Icon: React.ElementType }[] = [
     { key: 'overview', label: 'Overview', Icon: LayoutDashboard },
     { key: 'applications', label: `Applications (${applications.length})`, Icon: ClipboardList },
     { key: 'members', label: `Members (${members.length})`, Icon: UserCheck },
+    { key: 'articles', label: `Articles (${articles.length})`, Icon: BookOpen },
     { key: 'events', label: 'Events', Icon: Calendar },
     { key: 'gallery', label: 'Gallery', Icon: ImageIcon },
     { key: 'notices', label: 'Notices', Icon: Bell },
@@ -379,16 +491,13 @@ export function AdminPage() {
         {/* Sidebar */}
         <aside className="w-full lg:w-60 shrink-0 bg-[#3D1425] text-[#F8F3E9] border border-[#C6A15B]/45 rounded-sm p-4 space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#C6A15B]/25">
-            <div className="bg-[#F8F3E9] p-1 rounded">
-              <img
-                src={AVILASH_LOGO_URL}
-                alt="Avilash"
-                referrerPolicy="no-referrer"
-                className="h-8 w-auto"
-              />
-            </div>
+            <AvilashCircularLogo
+              sizeClass="w-10 h-10"
+              alt="Avilash"
+              className="border border-[#C6A15B]/75"
+            />
             <div className="min-w-0">
-              <p className="font-serif-display font-semibold text-sm truncate">Admin Panel</p>
+              <p className="font-serif-display font-semibold text-sm truncate">Avilash Admin</p>
               <p className="text-[11px] text-[#E7CD91] truncate">
                 {adminRole === 'owner' ? 'Owner · Full Access' : 'Admin · Full Access'}
               </p>
@@ -497,6 +606,13 @@ export function AdminPage() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setTab('articles')}
+                      className="px-3.5 py-2 text-xs font-medium bg-[#F3EAD7] border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
+                    >
+                      Manage Articles
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setTab('settings')}
                       className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
                     >
@@ -508,6 +624,7 @@ export function AdminPage() {
                   <h2 className="font-serif-display text-sm font-semibold text-[#3D1425] mb-1">
                     Content Summary
                   </h2>
+                  <p>Articles: {articles.length} ({articles.filter((a) => a.published).length} published)</p>
                   <p>Gallery Items: {gallery.length}</p>
                   <p>Notices Published: {notices.filter((n) => n.published).length}</p>
                   <p>Team Profiles: {team.length}</p>
@@ -521,6 +638,7 @@ export function AdminPage() {
           {tab === 'applications' ? (
             <AdminApplicationsTab
               applications={applications}
+              existingMemberAppIds={existingMemberAppIds}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
             />
@@ -528,57 +646,150 @@ export function AdminPage() {
 
           {/* MEMBERS */}
           {tab === 'members' ? (
-            <div className="bg-[#FCF9F2] border border-[#7B1E13]/25 rounded-sm overflow-x-auto">
-              <div className="px-5 py-4 border-b border-[#7B1E13]/20 flex items-center justify-between">
-                <h2 className="font-serif-display text-lg font-semibold text-[#3D1425]">
-                  Approved Club Members ({members.length})
-                </h2>
+            <div className="bg-[#FCF9F2] border border-[#7B1E13]/25 rounded-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#7B1E13]/20 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-serif-display text-lg font-semibold text-[#3D1425]">
+                    Approved Club Members ({members.length})
+                  </h2>
+                  <p className="text-xs text-[#5A4A42]">
+                    {members.filter((m) => m.active).length} active ·{' '}
+                    {members.filter((m) => !m.active).length} inactive
+                  </p>
+                </div>
               </div>
               {members.length === 0 ? (
                 <p className="text-sm text-[#5A4A42] p-10 text-center">
                   Approve membership applications from the Applications tab to add members here.
                 </p>
               ) : (
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="bg-[#F3EAD7] border-b border-[#7B1E13]/20 text-[#3D1425]">
-                      <th className="py-3 px-4 font-semibold">Name</th>
-                      <th className="py-3 px-4 font-semibold">Class / Roll</th>
-                      <th className="py-3 px-4 font-semibold">Department</th>
-                      <th className="py-3 px-4 font-semibold">Contact</th>
-                      <th className="py-3 px-4 font-semibold text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#7B1E13]/15">
-                    {members.map((m) => (
-                      <tr key={m.id}>
-                        <td className="py-3 px-4 font-medium">{m.fullName}</td>
-                        <td className="py-3 px-4 tabular-nums">
-                          {m.studentClass} ({m.section}) · Roll {m.studentId}
-                        </td>
-                        <td className="py-3 px-4">{m.department}</td>
-                        <td className="py-3 px-4 tabular-nums">{m.contactNumber}</td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              if (!window.confirm(`Remove ${m.fullName} from Members?`)) return;
+                <div className="divide-y divide-[#7B1E13]/15">
+                  {members.map((m) => (
+                    <div
+                      key={m.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8F3E9]/80"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-[#202020]">{m.fullName}</p>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-semibold rounded ${
+                              m.active
+                                ? 'bg-[#1E523A]/15 text-[#1E523A]'
+                                : 'bg-[#7B1E13]/10 text-[#7B1E13]'
+                            }`}
+                          >
+                            {m.active ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#4A3B35] tabular-nums">
+                          {m.studentClass} ({m.section}) · Roll {m.studentId} · {m.department}
+                        </p>
+                        <p className="text-xs text-[#5A4A42] tabular-nums">
+                          {m.contactNumber}
+                          {m.email ? ` · ${m.email}` : ''}
+                          {m.joinedLabel ? ` · Joined ${m.joinedLabel}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMemberActive(m)}
+                          className={`px-2.5 py-1.5 text-xs font-medium border rounded cursor-pointer ${
+                            m.active
+                              ? 'bg-[#F3EAD7] text-[#3D1425] border-[#7B1E13]/25 hover:bg-[#E7D8BA]'
+                              : 'bg-[#1E523A] text-white border-[#1E523A] hover:bg-[#17412E]'
+                          }`}
+                        >
+                          {m.active ? 'Set Inactive' : 'Set Active'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditMember(m)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Remove ${m.fullName} from Members?`)) return;
+                            try {
                               await deleteMemberAdmin(m.id);
                               await refreshAdminData();
                               showFeedback(`Removed ${m.fullName}.`);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-[#7B1E13] hover:bg-[#7B1E13]/10 rounded cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            Remove
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                            } catch (err) {
+                              showFeedback(formatErrorForUser(err), true);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7B1E13] bg-white border border-[#7B1E13]/30 hover:bg-[#7B1E13]/10 rounded cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
+          ) : null}
+
+          {/* ARTICLES */}
+          {tab === 'articles' ? (
+            <AdminContentCrudTab
+              title="Articles Management"
+              collectionName="articles"
+              items={articles as unknown as ({ id: string } & Record<string, unknown>)[]}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
+              defaults={{
+                titleEn: '',
+                titleBn: '',
+                category: 'Culture',
+                author: 'Avilash Editorial',
+                dateLabel: new Date().toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                }),
+                summaryEn: '',
+                summaryBn: '',
+                contentEn: '',
+                contentBn: '',
+                imageUrl: CULTURAL_IMAGES.hero,
+                isSample: false,
+                published: true,
+              }}
+              fields={[
+                { key: 'titleEn', label: 'Article Title (English)', type: 'text', required: true, maxLength: 180 },
+                { key: 'titleBn', label: 'Article Title (বাংলা)', type: 'text', required: true, maxLength: 200 },
+                {
+                  key: 'category',
+                  label: 'Category',
+                  type: 'select',
+                  options: [
+                    'Culture',
+                    'Theatre',
+                    'Music',
+                    'Dance',
+                    'Literature',
+                    'Campus Stories',
+                    'Announcements',
+                  ],
+                },
+                { key: 'author', label: 'Author', type: 'text', maxLength: 120 },
+                { key: 'dateLabel', label: 'Publication Date', type: 'text', required: true, maxLength: 60 },
+                { key: 'summaryEn', label: 'Short Summary (English)', type: 'textarea', rows: 3, maxLength: 600 },
+                { key: 'summaryBn', label: 'Short Summary (বাংলা)', type: 'textarea', rows: 3, maxLength: 600 },
+                { key: 'contentEn', label: 'Full Content (English)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
+                { key: 'contentBn', label: 'Full Content (বাংলা)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
+                { key: 'imageUrl', label: 'Featured Image URL', type: 'image' },
+                { key: 'isSample', label: 'Mark as Sample Article', type: 'checkbox' },
+                { key: 'published', label: 'Published (visible on public Articles page)', type: 'checkbox' },
+              ]}
+            />
           ) : null}
 
           {/* EVENTS */}
@@ -1010,6 +1221,149 @@ export function AdminPage() {
           ) : null}
         </main>
       </div>
+
+      {/* Member Edit Modal */}
+      {editingMember ? (
+        <div
+          className="fixed inset-0 z-50 bg-[#202020]/65 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit Member ${editingMember.fullName}`}
+        >
+          <div className="bg-[#FCF9F2] border border-[#7B1E13]/40 rounded-md max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="px-6 py-4 bg-[#641E32] text-[#F8F3E9] flex items-center justify-between">
+              <h3 className="text-lg font-serif-display font-semibold">Edit Member Profile</h3>
+              <button
+                type="button"
+                onClick={() => setEditingMember(null)}
+                aria-label="Close modal"
+                className="p-1.5 hover:bg-white/10 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveMember} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                  Full Name *
+                </label>
+                <input
+                  required
+                  maxLength={120}
+                  value={memberDraft.fullName}
+                  onChange={(e) => setMemberDraft((p) => ({ ...p, fullName: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">Class</label>
+                  <select
+                    value={memberDraft.studentClass}
+                    onChange={(e) => setMemberDraft((p) => ({ ...p, studentClass: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  >
+                    {ALLOWED_CLASSES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">Section</label>
+                  <input
+                    maxLength={20}
+                    value={memberDraft.section}
+                    onChange={(e) => setMemberDraft((p) => ({ ...p, section: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Department
+                  </label>
+                  <select
+                    value={memberDraft.department}
+                    onChange={(e) => setMemberDraft((p) => ({ ...p, department: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  >
+                    {DEPT_NAMES.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Joined Date Label
+                  </label>
+                  <input
+                    maxLength={60}
+                    value={memberDraft.joinedLabel}
+                    onChange={(e) => setMemberDraft((p) => ({ ...p, joinedLabel: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                    Contact Number
+                  </label>
+                  <input
+                    maxLength={24}
+                    value={memberDraft.contactNumber}
+                    onChange={(e) =>
+                      setMemberDraft((p) => ({ ...p, contactNumber: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">Email</label>
+                  <input
+                    type="email"
+                    maxLength={180}
+                    value={memberDraft.email}
+                    onChange={(e) => setMemberDraft((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-[#202020] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={memberDraft.active}
+                  onChange={(e) => setMemberDraft((p) => ({ ...p, active: e.target.checked }))}
+                  className="accent-[#641E32]"
+                />
+                <span>Active Club Member</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#7B1E13]/15">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-4 py-2 text-xs font-medium border border-[#7B1E13]/25 rounded-md cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingMember}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] disabled:opacity-60 rounded-md cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingMember ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

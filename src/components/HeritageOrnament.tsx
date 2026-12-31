@@ -1,6 +1,29 @@
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { AVILASH_LOGO_URL } from '../data/seedData';
+import { AVILASH_LOGO_CIRCLE_URL } from '../data/seedData';
+
+export function AvilashCircularLogo({
+  sizeClass = 'w-10 h-10',
+  alt = 'Avilash Official Logo',
+  className = '',
+}: {
+  sizeClass?: string;
+  alt?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center justify-center rounded-full aspect-square bg-[#F8F3E9] overflow-hidden shrink-0 ${sizeClass} ${className}`}
+    >
+      <img
+        src={AVILASH_LOGO_CIRCLE_URL}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        className="w-full h-full object-contain"
+      />
+    </span>
+  );
+}
 
 export function RulebookDivider({ className = '' }: { className?: string }) {
   return (
@@ -57,10 +80,10 @@ export function AvilashWatermark() {
       aria-hidden="true"
     >
       <img
-        src={AVILASH_LOGO_URL}
+        src={AVILASH_LOGO_CIRCLE_URL}
         alt=""
         referrerPolicy="no-referrer"
-        className="w-[340px] sm:w-[460px] lg:w-[540px] max-w-[78vw] h-auto object-contain opacity-[0.22] mix-blend-multiply"
+        className="w-[340px] sm:w-[460px] lg:w-[540px] max-w-[78vw] aspect-square rounded-full object-contain opacity-[0.13]"
       />
     </div>
   );
