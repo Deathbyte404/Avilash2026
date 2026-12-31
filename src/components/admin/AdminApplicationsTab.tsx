@@ -17,22 +17,29 @@ import {
   formatErrorForUser,
 } from '../../utils/validation';
 import {
-  createMemberFromApplication,
+  approveApplicationAndActivateMember,
   deleteApplicationAdmin,
+  syncApplicationRegistryStatusAdmin,
   updateApplicationDetailsAdmin,
+  type AdminActor,
 } from '../../lib/firestoreService';
+import { deriveDefaultDisplayName, generateMembershipId } from '../../utils/membership';
 import { useApp } from '../../context/AppContext';
 import { AppModal } from '../ui/AppModal';
-import type { ApplicationStatus, MembershipApplication } from '../../types';
+import type { ApplicationStatus, ClubMember, MembershipApplication } from '../../types';
 
 export function AdminApplicationsTab({
   applications,
+  members,
   existingMemberAppIds,
+  adminActor,
   onRefresh,
   onFeedback,
 }: {
   applications: MembershipApplication[];
+  members: ClubMember[];
   existingMemberAppIds: Set<string>;
+  adminActor: AdminActor;
   onRefresh: () => Promise<void>;
   onFeedback: (msg: string, isError?: boolean) => void;
 }) {
@@ -48,6 +55,9 @@ export function AdminApplicationsTab({
   const [deptDraft, setDeptDraft] = useState('');
   const [phoneDraft, setPhoneDraft] = useState('');
   const [emailDraft, setEmailDraft] = useState('');
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [membershipIdDraft, setMembershipIdDraft] = useState('');
+  const [allowReapplyOnReject, setAllowReapplyOnReject] = useState(false);
   const [statusDraft, setStatusDraft] = useState<ApplicationStatus>('pending');
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -86,6 +96,7 @@ export function AdminApplicationsTab({
   };
 
   const openDetails = (app: MembershipApplication) => {
+    const linkedMember = members.find((m) => m.applicationId === app.id);
     setActiveApp(app);
     setNotesDraft(app.adminNotes || '');
     setClassDraft(app.studentClass);
@@ -93,6 +104,9 @@ export function AdminApplicationsTab({
     setDeptDraft(app.preferredDepartment);
     setPhoneDraft(app.contactNumber);
     setEmailDraft(app.email || '');
+    setDisplayNameDraft(linkedMember?.displayName || deriveDefaultDisplayName(app.fullName));
+    setMembershipIdDraft(linkedMember?.membershipId || generateMembershipId());
+    setAllowReapplyOnReject(false);
     setStatusDraft(app.status);
   };
 
@@ -107,6 +121,9 @@ export function AdminApplicationsTab({
       contactNumber: string;
       email: string;
       adminNotes: string;
+      displayName?: string;
+      membershipId?: string;
+      allowReapply?: boolean;
     }
   ) => {
     const payload = overrides || {
@@ -121,26 +138,40 @@ export function AdminApplicationsTab({
     setSaving(true);
     setBusyId(app.id);
     try {
-      await updateApplicationDetailsAdmin(app.id, {
-        status: nextStatus,
-        ...payload,
-      });
-
-      let addedMemberMsg = '';
+      let extraMsg = '';
       if (alsoAddMember && nextStatus === 'approved') {
-        if (!existingMemberAppIds.has(app.id)) {
-          await createMemberFromApplication({
-            ...app,
+        const res = await approveApplicationAndActivateMember(
+          app,
+          {
+            displayName: payload.displayName || deriveDefaultDisplayName(app.fullName),
+            membershipId: payload.membershipId || undefined,
             studentClass: payload.studentClass,
             section: payload.section,
-            preferredDepartment: payload.preferredDepartment,
+            department: payload.preferredDepartment,
             contactNumber: payload.contactNumber,
             email: payload.email,
-          });
-          addedMemberMsg = ' and added to Members directory';
-        } else {
-          addedMemberMsg = ' (already in Members directory)';
-        }
+            adminNotes: payload.adminNotes,
+          },
+          members,
+          adminActor
+        );
+        extraMsg = ` and activated member ${res.displayName} (${res.membershipId})`;
+      } else {
+        await updateApplicationDetailsAdmin(app.id, {
+          status: nextStatus,
+          studentClass: payload.studentClass,
+          section: payload.section,
+          preferredDepartment: payload.preferredDepartment,
+          contactNumber: payload.contactNumber,
+          email: payload.email,
+          adminNotes: payload.adminNotes,
+        });
+        await syncApplicationRegistryStatusAdmin(
+          app,
+          nextStatus,
+          Boolean(payload.allowReapply),
+          adminActor
+        );
       }
 
       await onRefresh();
@@ -152,9 +183,12 @@ export function AdminApplicationsTab({
         });
         setStatusDraft(nextStatus);
       }
-      onFeedback(`Application ${app.referenceNumber} marked as ${nextStatus}${addedMemberMsg}.`);
+      onFeedback(`Application ${app.referenceNumber} marked as ${nextStatus}${extraMsg}.`);
     } catch (err) {
-      onFeedback(formatErrorForUser(err), true);
+      onFeedback(
+        err instanceof Error && !String(err).includes('Firebase') ? err.message : formatErrorForUser(err),
+        true
+      );
     } finally {
       setSaving(false);
       setBusyId(null);
@@ -358,6 +392,8 @@ export function AdminApplicationsTab({
                       contactNumber: phoneDraft,
                       email: emailDraft,
                       adminNotes: notesDraft,
+                      displayName: displayNameDraft,
+                      membershipId: membershipIdDraft,
                     })
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#1E523A] text-white hover:bg-[#17412E] rounded-md cursor-pointer disabled:opacity-60"
@@ -376,6 +412,9 @@ export function AdminApplicationsTab({
                       contactNumber: phoneDraft,
                       email: emailDraft,
                       adminNotes: notesDraft,
+                      displayName: displayNameDraft,
+                      membershipId: membershipIdDraft,
+                      allowReapply: statusDraft === 'rejected' ? allowReapplyOnReject : false,
                     })
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer disabled:opacity-60"
@@ -411,6 +450,7 @@ export function AdminApplicationsTab({
                       contactNumber: phoneDraft,
                       email: emailDraft,
                       adminNotes: notesDraft,
+                      allowReapply: allowReapplyOnReject,
                     })
                   }
                   className="px-3 py-2 text-xs font-medium bg-[#7B1E13] text-white hover:bg-[#61160E] rounded-md cursor-pointer disabled:opacity-60"
@@ -554,6 +594,46 @@ export function AdminApplicationsTab({
                 />
               </div>
             </div>
+
+            {/* Member Activation Display Name & ID */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3.5 bg-[#F8F3E9] border border-[#C6A15B]/50 rounded-sm">
+              <div>
+                <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                  Display Name (shown in navbar when approved)
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={displayNameDraft}
+                  onChange={(e) => setDisplayNameDraft(e.target.value)}
+                  placeholder="e.g., Lasin"
+                  className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                  Unique Membership ID (on approval)
+                </label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={membershipIdDraft}
+                  onChange={(e) => setMembershipIdDraft(e.target.value.toUpperCase())}
+                  placeholder="AVL-MBR-2026-XXXXXX"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#3D1425] bg-[#F3EAD7]/70 border border-[#7B1E13]/20 rounded-md cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowReapplyOnReject}
+                onChange={(e) => setAllowReapplyOnReject(e.target.checked)}
+                className="w-4 h-4 accent-[#641E32]"
+              />
+              <span>If rejecting, allow this student to submit a new application later</span>
+            </label>
 
             <div>
               <label htmlFor="admin-notes" className="block text-xs font-semibold text-[#3D1425] mb-1.5">

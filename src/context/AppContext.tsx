@@ -4,6 +4,7 @@ import { auth, PRIMARY_ADMIN_AUTH_EMAIL, PRIMARY_ADMIN_ID, testConnection } from
 import { authEmailToAdminId, normalizeAdminIdToEmail } from '../utils/validation';
 import {
   fetchAdminRecord,
+  fetchMemberRegistry,
   fetchPublishedAchievements,
   fetchPublishedArticles,
   fetchPublishedDepartments,
@@ -14,6 +15,11 @@ import {
   fetchPublishedTeam,
   fetchSiteContentWithStatus,
 } from '../lib/firestoreService';
+import {
+  readStoredMemberKey,
+  writeStoredMemberKey,
+  type MemberRegistryRecord,
+} from '../utils/membership';
 import {
   DEFAULT_SITE_CONTENT,
   DEPARTMENTS,
@@ -83,6 +89,11 @@ interface AppContextValue {
   adminDisplayId: string | null;
   signInWithAdminId: (adminId: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  memberSession: MemberRegistryRecord | null;
+  memberSessionLoading: boolean;
+  refreshMemberSession: (overrideKey?: string | null) => Promise<MemberRegistryRecord | null>;
+  bindMemberSession: (studentKey: string) => Promise<MemberRegistryRecord | null>;
+  clearMemberSession: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -120,6 +131,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminRole, setAdminRole] = useState<'owner' | 'admin' | null>(null);
   const [adminDisplayId, setAdminDisplayId] = useState<string | null>(null);
+
+  const [memberSession, setMemberSession] = useState<MemberRegistryRecord | null>(null);
+  const [memberSessionLoading, setMemberSessionLoading] = useState(false);
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
@@ -185,12 +199,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshMemberSession = useCallback(async (overrideKey?: string | null) => {
+    const key = overrideKey !== undefined ? overrideKey : readStoredMemberKey();
+    if (!key) {
+      setMemberSession(null);
+      return null;
+    }
+    setMemberSessionLoading(true);
+    try {
+      const rec = await fetchMemberRegistry(key);
+      if (!rec) {
+        writeStoredMemberKey(null);
+        setMemberSession(null);
+        return null;
+      }
+      setMemberSession(rec);
+      return rec;
+    } finally {
+      setMemberSessionLoading(false);
+    }
+  }, []);
+
+  const bindMemberSession = useCallback(
+    async (studentKey: string) => {
+      writeStoredMemberKey(studentKey);
+      return refreshMemberSession(studentKey);
+    },
+    [refreshMemberSession]
+  );
+
+  const clearMemberSession = useCallback(() => {
+    writeStoredMemberKey(null);
+    setMemberSession(null);
+  }, []);
+
   useEffect(() => {
     document.title = 'Avilash';
     testConnection().then(() => {
       refreshPublicData();
+      refreshMemberSession();
     });
-  }, [refreshPublicData]);
+  }, [refreshPublicData, refreshMemberSession]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -274,6 +323,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         adminDisplayId,
         signInWithAdminId,
         logout,
+        memberSession,
+        memberSessionLoading,
+        refreshMemberSession,
+        bindMemberSession,
+        clearMemberSession,
       }}
     >
       {children}

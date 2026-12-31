@@ -18,9 +18,39 @@ export type PageRoute =
 
 export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
 
+export type MemberRegistryStatus = 'pending' | 'approved' | 'rejected' | 'removed';
+
+export type MemberLifecycleStatus = 'active' | 'inactive' | 'removed';
+
+export type MemberAuditAction =
+  | 'approved'
+  | 'rejected'
+  | 'pending'
+  | 'manual_create'
+  | 'edited'
+  | 'removed'
+  | 'reactivated'
+  | 'allow_reapply_changed'
+  | 'registry_synced';
+
+export interface MemberAuditLog {
+  id: string;
+  action: MemberAuditAction;
+  memberId: string;
+  applicationId: string;
+  studentKey: string;
+  membershipId: string;
+  displayName: string;
+  note: string;
+  performedByUid: string;
+  performedByName: string;
+  createdAt?: unknown;
+}
+
 export interface MembershipApplication {
   id: string;
   referenceNumber: string;
+  studentKey?: string;
   fullName: string;
   studentId: string;
   studentClass: string;
@@ -43,6 +73,9 @@ export interface MembershipApplication {
 
 export interface ClubMember {
   id: string;
+  membershipId?: string;
+  displayName?: string;
+  studentKey?: string;
   fullName: string;
   studentId: string;
   studentClass: string;
@@ -53,6 +86,9 @@ export interface ClubMember {
   applicationId: string;
   joinedLabel: string;
   active: boolean;
+  memberStatus?: MemberLifecycleStatus;
+  allowReapply?: boolean;
+  removedAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

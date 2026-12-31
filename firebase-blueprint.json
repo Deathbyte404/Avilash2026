@@ -20,6 +20,7 @@
       "type": "object",
       "properties": {
         "referenceNumber": { "type": "string", "minLength": 10, "maxLength": 24, "pattern": "^AVL-[0-9]{4}-[A-Z0-9]{4,8}$" },
+        "studentKey": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "studentId": { "type": "string", "minLength": 1, "maxLength": 40 },
         "studentClass": { "type": "string", "minLength": 1, "maxLength": 20 },
@@ -41,6 +42,7 @@
       },
       "required": [
         "referenceNumber",
+        "studentKey",
         "fullName",
         "studentId",
         "studentClass",
@@ -66,6 +68,9 @@
       "description": "Approved student member directory (admin-only private records).",
       "type": "object",
       "properties": {
+        "membershipId": { "type": "string", "maxLength": 40, "pattern": "^AVL-MBR-[0-9]{4}-[A-Z0-9]{4,10}$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "studentKey": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "studentId": { "type": "string", "minLength": 1, "maxLength": 40 },
         "studentClass": { "type": "string", "minLength": 1, "maxLength": 20 },
@@ -76,6 +81,9 @@
         "applicationId": { "type": "string", "maxLength": 128 },
         "joinedLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
         "active": { "type": "boolean" },
+        "memberStatus": { "type": "string", "enum": ["active", "inactive", "removed"] },
+        "allowReapply": { "type": "boolean" },
+        "removedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -93,6 +101,40 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MemberRegistry": {
+      "title": "MemberRegistry",
+      "description": "Minimal non-PII registry keyed by normalized studentKey for database-level duplicate prevention and individual nav display names.",
+      "type": "object",
+      "properties": {
+        "studentKey": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "removed"] },
+        "allowReapply": { "type": "boolean" },
+        "latestApplicationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentKey", "displayName", "membershipId", "status", "allowReapply", "latestApplicationId", "createdAt", "updatedAt"]
+    },
+    "MemberAuditLog": {
+      "title": "MemberAuditLog",
+      "description": "Immutable admin-only audit log of membership approvals, manual additions, edits, removals, and reactivations.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["approved", "rejected", "pending", "manual_create", "edited", "removed", "reactivated", "allow_reapply_changed", "registry_synced"] },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "studentKey": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 500 },
+        "performedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "performedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "memberId", "applicationId", "studentKey", "membershipId", "displayName", "note", "performedByUid", "performedByName", "createdAt"]
     },
     "CulturalEvent": {
       "title": "CulturalEvent",
@@ -379,9 +421,17 @@
       "schema": { "$ref": "#/entities/MembershipApplication" },
       "description": "Student membership applications. Public create (pending only), strictly admin-only read/update/delete."
     },
+    "/memberRegistry/{studentKey}": {
+      "schema": { "$ref": "#/entities/MemberRegistry" },
+      "description": "Non-PII registry keyed by studentKey. Single-doc get allowed for status & display name; atomic duplicate prevention on create/update."
+    },
     "/members/{memberId}": {
       "schema": { "$ref": "#/entities/ClubMember" },
       "description": "Approved student members. Strictly admin-only."
+    },
+    "/memberAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MemberAuditLog" },
+      "description": "Immutable admin-only membership change audit trail."
     },
     "/events/{eventId}": {
       "schema": { "$ref": "#/entities/CulturalEvent" },

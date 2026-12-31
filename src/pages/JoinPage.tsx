@@ -1,8 +1,21 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, BookOpen, ShieldAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  ShieldAlert,
+  UserCheck,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DEPARTMENTS } from '../data/seedData';
-import { submitMembershipApplication } from '../lib/firestoreService';
+import {
+  DuplicateApplicationError,
+  fetchMemberRegistry,
+  submitMembershipApplication,
+} from '../lib/firestoreService';
+import { computeStudentKey, evaluateRegistrationBlock } from '../utils/membership';
 import {
   ALLOWED_CLASSES,
   ALLOWED_INTERESTS,
@@ -20,7 +33,16 @@ import {
 } from '../components/HeritageOrnament';
 
 export function JoinPage() {
-  const { lang, navigate, selectedDepartmentId, departments: liveDepartments } = useApp();
+  const {
+    lang,
+    navigate,
+    selectedDepartmentId,
+    departments: liveDepartments,
+    memberSession,
+    memberSessionLoading,
+    bindMemberSession,
+    clearMemberSession,
+  } = useApp();
   const activeDepartments = liveDepartments.length > 0 ? liveDepartments : DEPARTMENTS;
   const DEPARTMENT_OPTIONS = activeDepartments.map((d) =>
     d.nameEn.replace(' Department', '').trim()
@@ -37,6 +59,7 @@ export function JoinPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
   // Step 1
@@ -67,7 +90,7 @@ export function JoinPage() {
     );
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     setSubmitError('');
     if (step === 1) {
       const res = validateApplicationStep1({
@@ -83,7 +106,29 @@ export function JoinPage() {
         return;
       }
       setErrors({});
-      setStep(2);
+      setCheckingDuplicate(true);
+      try {
+        const studentKey = computeStudentKey(studentClass, section, studentId);
+        const existing = await fetchMemberRegistry(studentKey);
+        const blockCheck = evaluateRegistrationBlock(existing);
+        if (blockCheck.blocked) {
+          if (existing?.status === 'approved' || existing?.status === 'pending') {
+            await bindMemberSession(studentKey);
+          }
+          setSubmitError(
+            lang === 'bn'
+              ? blockCheck.messageBn || 'আপনি ইতিমধ্যেই অভিলাষের একজন সদস্য।'
+              : blockCheck.messageEn || 'You are already a member of Avilash.'
+          );
+          return;
+        }
+        setStep(2);
+      } catch (err) {
+        // Proceed to next step if read check fails unexpectedly; final submit enforces DB transaction rules.
+        setStep(2);
+      } finally {
+        setCheckingDuplicate(false);
+      }
     } else if (step === 2) {
       const res = validateApplicationStep2(interests, preferredDepartment);
       if (!res.valid) {
@@ -115,7 +160,7 @@ export function JoinPage() {
 
     const referenceNumber = generateReferenceNumber();
     try {
-      await submitMembershipApplication({
+      const result = await submitMembershipApplication({
         referenceNumber,
         fullName,
         studentId,
@@ -132,10 +177,18 @@ export function JoinPage() {
         consentAccepted: true,
         guardianConsentConfirmed: true,
       });
+      await bindMemberSession(result.studentKey);
       setSubmittedRef(referenceNumber);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setSubmitError(formatErrorForUser(err));
+      if (err instanceof DuplicateApplicationError) {
+        setSubmitError(lang === 'bn' ? err.messageBn : err.messageEn);
+        if (err.reason === 'already_member' || err.reason === 'already_pending') {
+          await bindMemberSession(err.studentKey);
+        }
+      } else {
+        setSubmitError(formatErrorForUser(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -201,6 +254,172 @@ export function JoinPage() {
     );
   }
 
+  if (!memberSessionLoading && memberSession?.status === 'approved') {
+    return (
+      <div className="relative z-10">
+        <PageHeroBanner
+          kicker={lang === 'bn' ? 'অনুমোদিত সদস্য' : 'Verified Member'}
+          title={lang === 'bn' ? 'আপনি ইতিমধ্যেই অভিলাষের সদস্য।' : 'You are already a member of Avilash.'}
+        />
+        <div className="max-w-2xl mx-auto px-5 sm:px-8 py-16">
+          <div className="bg-[#FCF9F2]/95 rulebook-outer-frame p-8 sm:p-12 text-center rounded-sm">
+            <UserCheck className="w-12 h-12 text-[#1E523A] mx-auto mb-4" />
+            <h2 className="text-2xl sm:text-3xl font-serif-display font-semibold text-[#3D1425]">
+              {memberSession.displayName}
+            </h2>
+            <p className="mt-2 text-sm text-[#5A4A42] leading-relaxed">
+              {lang === 'bn'
+                ? 'আপনি ইতিমধ্যেই অভিলাষের সদস্য। একই শিক্ষার্থীর নামে পুনরায় আবেদন করা যাবে না।'
+                : 'You are already a member of Avilash. Duplicate membership registrations are not permitted.'}
+            </p>
+
+            {memberSession.membershipId ? (
+              <div className="mt-7 py-5 px-6 bg-[#F3EAD7] border border-dashed border-[#7B1E13]/45 rounded-sm">
+                <p className="text-xs text-[#7B1E13] uppercase tracking-widest mb-1">
+                  {lang === 'bn' ? 'সদস্যপদ আইডি' : 'Official Membership ID'}
+                </p>
+                <p className="text-xl sm:text-2xl font-mono font-bold text-[#641E32] tabular-nums tracking-wider">
+                  {memberSession.membershipId}
+                </p>
+              </div>
+            ) : null}
+
+            <RulebookDivider className="my-7" />
+
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/rulebook')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#641E32] border border-[#7B1E13]/35 hover:bg-[#F3EAD7] rounded-md cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4" />
+                {lang === 'bn' ? 'রুলবুক পড়ুন' : 'Read the Rulebook'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="px-6 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+              >
+                {lang === 'bn' ? 'হোম পেজে ফিরুন' : 'Return Home'}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={clearMemberSession}
+              className="mt-6 text-xs text-[#5A4A42] hover:text-[#641E32] underline underline-offset-4 cursor-pointer"
+            >
+              {lang === 'bn' ? 'আপনি নন? অন্য শিক্ষার্থী হিসেবে আবেদন করুন' : 'Not you? Switch Student'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!memberSessionLoading && memberSession?.status === 'pending') {
+    return (
+      <div className="relative z-10">
+        <PageHeroBanner
+          kicker={lang === 'bn' ? 'আবেদন পর্যালোচনাধীন' : 'Application Under Review'}
+          title={lang === 'bn' ? 'আপনার আবেদন ইতিমধ্যেই জমা রয়েছে' : 'Application Pending Review'}
+        />
+        <div className="max-w-2xl mx-auto px-5 sm:px-8 py-16">
+          <div className="bg-[#FCF9F2]/95 rulebook-outer-frame p-8 sm:p-12 text-center rounded-sm">
+            <Clock className="w-12 h-12 text-[#8C6415] mx-auto mb-4" />
+            <h2 className="text-2xl font-serif-display font-semibold text-[#3D1425]">
+              {memberSession.displayName || (lang === 'bn' ? 'আবেদনকারী' : 'Applicant')}
+            </h2>
+            <p className="mt-3 text-sm text-[#5A4A42] leading-relaxed">
+              {lang === 'bn'
+                ? 'এই শিক্ষার্থীর একটি সদস্যপদ আবেদন ইতিমধ্যেই পর্যালোচনার জন্য অপেক্ষমাণ রয়েছে। অনুমোদনের পর আপনার নাম নেভিগেশন বারে দেখা যাবে।'
+                : 'A membership application for this student is already awaiting administrative review. Once approved by an administrator, your display name will appear in place of the Become a Member button.'}
+            </p>
+            <RulebookDivider className="my-7" />
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="px-6 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+              >
+                {lang === 'bn' ? 'হোম পেজে ফিরুন' : 'Return Home'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={clearMemberSession}
+              className="mt-6 text-xs text-[#5A4A42] hover:text-[#641E32] underline underline-offset-4 cursor-pointer"
+            >
+              {lang === 'bn' ? 'ভিন্ন শিক্ষার্থী আইডি ব্যবহার করুন' : 'Use a different student ID'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (
+    !memberSessionLoading &&
+    memberSession &&
+    (memberSession.status === 'rejected' || memberSession.status === 'removed') &&
+    !memberSession.allowReapply
+  ) {
+    return (
+      <div className="relative z-10">
+        <PageHeroBanner
+          kicker={lang === 'bn' ? 'আবেদন সীমাবদ্ধ' : 'Registration Restricted'}
+          title={
+            memberSession.status === 'removed'
+              ? lang === 'bn'
+                ? 'সদস্যপদ নিষ্ক্রিয় করা হয়েছে'
+                : 'Membership Previously Removed'
+              : lang === 'bn'
+              ? 'পূর্ববর্তী আবেদন অনুমোদিত হয়নি'
+              : 'Previous Application Not Approved'
+          }
+        />
+        <div className="max-w-2xl mx-auto px-5 sm:px-8 py-16">
+          <div className="bg-[#FCF9F2]/95 rulebook-outer-frame p-8 sm:p-12 text-center rounded-sm">
+            <ShieldAlert className="w-12 h-12 text-[#7B1E13] mx-auto mb-4" />
+            <p className="text-sm text-[#5A4A42] leading-relaxed">
+              {memberSession.status === 'removed'
+                ? lang === 'bn'
+                  ? 'এই শিক্ষার্থীর সদস্যপদ রেকর্ড পূর্বের কারণে অপসারণ করা হয়েছে। পুনরায় আবেদন করতে অনুগ্রহ করে অভিলাষ কর্তৃপক্ষের সাথে যোগাযোগ করুন।'
+                  : 'This student has a previous membership record that was removed by an administrator. Please contact Avilash administration if you need permission to re-apply.'
+                : lang === 'bn'
+                ? 'এই শিক্ষার্থীর পূর্ববর্তী আবেদনটি বর্তমানে পুনরায় জমা দেওয়ার জন্য উন্মুক্ত নয়। অনুগ্রহ করে অভিলাষ কর্তৃপক্ষের সাথে যোগাযোগ করুন।'
+                : 'A previous membership application for this student is not currently permitted to re-apply. Please contact Avilash administration for further assistance.'}
+            </p>
+            <RulebookDivider className="my-7" />
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/contact')}
+                className="px-5 py-2.5 text-sm font-medium text-[#641E32] border border-[#7B1E13]/35 hover:bg-[#F3EAD7] rounded-md cursor-pointer"
+              >
+                {lang === 'bn' ? 'যোগাযোগ করুন' : 'Contact Administration'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="px-6 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+              >
+                {lang === 'bn' ? 'হোম পেজে ফিরুন' : 'Return Home'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={clearMemberSession}
+              className="mt-6 text-xs text-[#5A4A42] hover:text-[#641E32] underline underline-offset-4 cursor-pointer"
+            >
+              {lang === 'bn' ? 'ভিন্ন শিক্ষার্থী আইডি ব্যবহার করুন' : 'Use a different student ID'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative z-10">
       <PageHeroBanner
@@ -223,6 +442,19 @@ export function JoinPage() {
               : 'Student information is kept strictly private and visible only to authorized Avilash administrators. Please submit with guardian and school awareness.'}
           </p>
         </div>
+
+        {memberSession &&
+        (memberSession.status === 'rejected' || memberSession.status === 'removed') &&
+        memberSession.allowReapply ? (
+          <div className="mb-6 flex items-start gap-2.5 bg-[#1E523A]/10 border border-[#1E523A]/30 px-4 py-3 rounded-sm text-xs text-[#1E523A]">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <p>
+              {lang === 'bn'
+                ? 'অ্যাডমিন কর্তৃপক্ষ আপনাকে পুনরায় আবেদন করার অনুমতি দিয়েছেন। অনুগ্রহ করে নিচের ফর্মটি সঠিকভাবে পূরণ করুন।'
+                : 'An administrator has granted permission for this student to submit a new membership application. Please complete the form below.'}
+            </p>
+          </div>
+        ) : null}
 
         {/* Stepper */}
         <div
@@ -622,10 +854,17 @@ export function JoinPage() {
               {step < 4 ? (
                 <button
                   type="button"
+                  disabled={checkingDuplicate}
                   onClick={handleNext}
-                  className="inline-flex items-center gap-1.5 px-6 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] disabled:opacity-60 rounded-md cursor-pointer"
                 >
-                  {lang === 'bn' ? 'পরবর্তী ধাপ' : 'Continue'}
+                  {checkingDuplicate
+                    ? lang === 'bn'
+                      ? 'যাচাই করা হচ্ছে...'
+                      : 'Checking...'
+                    : lang === 'bn'
+                    ? 'পরবর্তী ধাপ'
+                    : 'Continue'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (

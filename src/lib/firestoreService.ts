@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -19,6 +20,14 @@ import {
 } from './firebase';
 import { sanitizeSiteContentPayload, stripUndefinedFields } from '../utils/siteContent';
 import { filterDeletableDemoRefs } from '../utils/demoContent';
+import {
+  computeStudentKey,
+  deriveDefaultDisplayName,
+  evaluateRegistrationBlock,
+  generateMembershipId,
+  isValidMembershipId,
+  type MemberRegistryRecord,
+} from '../utils/membership';
 import {
   DEFAULT_SITE_CONTENT,
   DEPARTMENTS,
@@ -40,6 +49,9 @@ import type {
   Department,
   GalleryAlbum,
   GalleryItem,
+  MemberAuditAction,
+  MemberAuditLog,
+  MemberLifecycleStatus,
   MembershipApplication,
   NoticeItem,
   SiteContent,
@@ -192,36 +204,151 @@ export async function fetchPublishedGalleryAlbums(): Promise<GalleryAlbum[]> {
   }
 }
 
-// ---- Public Membership Application Submission ----
-export async function submitMembershipApplication(
-  payload: Omit<MembershipApplication, 'id' | 'status' | 'adminNotes' | 'createdAt' | 'updatedAt'>
-): Promise<string> {
-  const id = makeDocId('app');
-  const path = `applications/${id}`;
+// ---- One-Time Member Registry Lookup & Duplicate Error ----
+export interface AdminActor {
+  uid: string;
+  name: string;
+}
+
+export class DuplicateApplicationError extends Error {
+  reason: 'already_member' | 'already_pending' | 'blocked_rejected' | 'blocked_removed';
+  studentKey: string;
+  displayName: string;
+  membershipId: string;
+  messageEn: string;
+  messageBn: string;
+
+  constructor(params: {
+    reason: 'already_member' | 'already_pending' | 'blocked_rejected' | 'blocked_removed';
+    studentKey: string;
+    displayName: string;
+    membershipId: string;
+    messageEn: string;
+    messageBn: string;
+  }) {
+    super(params.messageEn);
+    this.name = 'DuplicateApplicationError';
+    this.reason = params.reason;
+    this.studentKey = params.studentKey;
+    this.displayName = params.displayName;
+    this.membershipId = params.membershipId;
+    this.messageEn = params.messageEn;
+    this.messageBn = params.messageBn;
+  }
+}
+
+export async function fetchMemberRegistry(
+  studentKey: string
+): Promise<MemberRegistryRecord | null> {
+  if (!studentKey || studentKey.length < 3) return null;
   try {
-    await setDoc(doc(db, 'applications', id), {
-      referenceNumber: payload.referenceNumber,
-      fullName: payload.fullName.trim(),
-      studentId: payload.studentId.trim(),
-      studentClass: payload.studentClass.trim(),
-      section: payload.section.trim(),
-      contactNumber: payload.contactNumber.trim(),
-      email: payload.email.trim(),
-      interests: payload.interests.slice(0, 10),
-      preferredDepartment: payload.preferredDepartment.trim(),
-      hasParticipated: Boolean(payload.hasParticipated),
-      experienceDetails: payload.experienceDetails.trim(),
-      motivation: payload.motivation.trim(),
-      skillsToDevelop: payload.skillsToDevelop.trim(),
-      consentAccepted: true,
-      guardianConsentConfirmed: true,
-      status: 'pending',
-      adminNotes: '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return id;
+    const snap = await getDoc(doc(db, 'memberRegistry', studentKey));
+    if (!snap.exists()) return null;
+    return snap.data() as MemberRegistryRecord;
   } catch (error) {
+    console.warn('Member registry lookup failed:', error);
+    return null;
+  }
+}
+
+// ---- Public Membership Application Submission (Atomic DB-Level Duplicate Prevention) ----
+export async function submitMembershipApplication(
+  payload: Omit<MembershipApplication, 'id' | 'status' | 'adminNotes' | 'createdAt' | 'updatedAt' | 'studentKey'>
+): Promise<{ applicationId: string; studentKey: string }> {
+  const id = makeDocId('app');
+  const studentKey = computeStudentKey(
+    payload.studentClass,
+    payload.section,
+    payload.studentId
+  );
+  const path = `applications/${id}`;
+  const displayName = deriveDefaultDisplayName(payload.fullName);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+      const existingReg = regSnap.exists() ? (regSnap.data() as MemberRegistryRecord) : null;
+
+      const check = evaluateRegistrationBlock(existingReg);
+      if (check.blocked && check.reason !== 'none') {
+        throw new DuplicateApplicationError({
+          reason: check.reason,
+          studentKey,
+          displayName: existingReg?.displayName || displayName,
+          membershipId: existingReg?.membershipId || '',
+          messageEn: check.messageEn,
+          messageBn: check.messageBn,
+        });
+      }
+
+      const appRef = doc(db, 'applications', id);
+      tx.set(appRef, {
+        referenceNumber: payload.referenceNumber,
+        studentKey,
+        fullName: payload.fullName.trim(),
+        studentId: payload.studentId.trim(),
+        studentClass: payload.studentClass.trim(),
+        section: payload.section.trim(),
+        contactNumber: payload.contactNumber.trim(),
+        email: payload.email.trim(),
+        interests: payload.interests.slice(0, 10),
+        preferredDepartment: payload.preferredDepartment.trim(),
+        hasParticipated: Boolean(payload.hasParticipated),
+        experienceDetails: payload.experienceDetails.trim(),
+        motivation: payload.motivation.trim(),
+        skillsToDevelop: payload.skillsToDevelop.trim(),
+        consentAccepted: true,
+        guardianConsentConfirmed: true,
+        status: 'pending',
+        adminNotes: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (existingReg) {
+        // Re-applying after admin explicitly set allowReapply = true on a rejected/removed record.
+        tx.update(regRef, {
+          displayName,
+          membershipId: '',
+          status: 'pending',
+          allowReapply: false,
+          latestApplicationId: id,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId: '',
+          status: 'pending',
+          allowReapply: false,
+          latestApplicationId: id,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    return { applicationId: id, studentKey };
+  } catch (error) {
+    if (error instanceof DuplicateApplicationError) {
+      throw error;
+    }
+    // If two simultaneous requests race on the same studentKey and one hits permission-denied,
+    // re-check the registry so we surface the exact friendly duplicate message.
+    const latestReg = await fetchMemberRegistry(studentKey);
+    const check = evaluateRegistrationBlock(latestReg);
+    if (check.blocked && check.reason !== 'none') {
+      throw new DuplicateApplicationError({
+        reason: check.reason,
+        studentKey,
+        displayName: latestReg?.displayName || displayName,
+        membershipId: latestReg?.membershipId || '',
+        messageEn: check.messageEn,
+        messageBn: check.messageBn,
+      });
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -377,43 +504,288 @@ export async function deleteApplicationAdmin(id: string): Promise<void> {
   }
 }
 
-// ---- Admin CRUD: Members ----
+// ---- Admin CRUD: Members & Atomic Lifecycle Management ----
+function makeAuditLogDoc(
+  action: MemberAuditAction,
+  actor: AdminActor,
+  params: {
+    memberId?: string;
+    applicationId?: string;
+    studentKey: string;
+    membershipId?: string;
+    displayName: string;
+    note?: string;
+  }
+) {
+  return {
+    action,
+    memberId: (params.memberId || '').slice(0, 128),
+    applicationId: (params.applicationId || '').slice(0, 128),
+    studentKey: params.studentKey,
+    membershipId: (params.membershipId || '').slice(0, 40),
+    displayName: (params.displayName || 'Member').trim().slice(0, 120),
+    note: (params.note || '').trim().slice(0, 500),
+    performedByUid: actor.uid,
+    performedByName: (actor.name || 'Admin').trim().slice(0, 120),
+    createdAt: serverTimestamp(),
+  };
+}
+
 export async function listMembersAdmin(): Promise<ClubMember[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'members'), limit(200)));
+    const snap = await getDocs(query(collection(db, 'members'), limit(300)));
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClubMember, 'id'>) }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'members');
   }
 }
 
-export async function createMemberFromApplication(app: MembershipApplication): Promise<string> {
-  const id = makeDocId('mbr');
+export async function listMemberAuditLogsAdmin(): Promise<MemberAuditLog[]> {
   try {
-    await setDoc(doc(db, 'members', id), {
-      fullName: app.fullName,
-      studentId: app.studentId,
-      studentClass: app.studentClass,
-      section: app.section,
-      department: app.preferredDepartment,
-      contactNumber: app.contactNumber,
-      email: app.email,
-      applicationId: app.id,
-      joinedLabel: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
-      active: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    const snap = await getDocs(query(collection(db, 'memberAuditLogs'), limit(100)));
+    const items = snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<MemberAuditLog, 'id'>),
+    }));
+    return items.sort((a, b) => {
+      const ta = typeof (a.createdAt as { toMillis?: () => number })?.toMillis === 'function'
+        ? (a.createdAt as { toMillis: () => number }).toMillis()
+        : 0;
+      const tb = typeof (b.createdAt as { toMillis?: () => number })?.toMillis === 'function'
+        ? (b.createdAt as { toMillis: () => number }).toMillis()
+        : 0;
+      return tb - ta;
     });
-    return id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `members/${id}`);
+    console.warn('Could not load member audit logs:', error);
+    return [];
   }
 }
 
-export async function updateMemberAdmin(
-  id: string,
-  updates: {
+export async function syncApplicationRegistryStatusAdmin(
+  app: MembershipApplication,
+  nextStatus: 'pending' | 'approved' | 'rejected',
+  allowReapply: boolean,
+  actor: AdminActor,
+  note?: string
+): Promise<void> {
+  const studentKey =
+    app.studentKey || computeStudentKey(app.studentClass, app.section, app.studentId);
+  const displayName = deriveDefaultDisplayName(app.fullName);
+  try {
+    await runTransaction(db, async (tx) => {
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+      if (nextStatus === 'approved') {
+        // Approval activation happens through approveApplicationAndActivateMember.
+        return;
+      }
+      if (regSnap.exists()) {
+        const cur = regSnap.data() as MemberRegistryRecord;
+        // Never overwrite an active approved member record via a rejected/pending application click.
+        if (cur.status === 'approved' && nextStatus !== 'rejected') {
+          return;
+        }
+        tx.update(regRef, {
+          status: nextStatus,
+          membershipId: nextStatus === 'pending' ? '' : cur.membershipId || '',
+          allowReapply: nextStatus === 'rejected' ? Boolean(allowReapply) : false,
+          latestApplicationId: app.id,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId: '',
+          status: nextStatus,
+          allowReapply: nextStatus === 'rejected' ? Boolean(allowReapply) : false,
+          latestApplicationId: app.id,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const logRef = doc(db, 'memberAuditLogs', makeDocId('aud'));
+      tx.set(
+        logRef,
+        makeAuditLogDoc(nextStatus === 'rejected' ? 'rejected' : 'pending', actor, {
+          applicationId: app.id,
+          studentKey,
+          displayName,
+          note:
+            note ||
+            (nextStatus === 'rejected'
+              ? `Application ${app.referenceNumber} rejected (${allowReapply ? 're-apply allowed' : 're-apply closed'}).`
+              : `Application ${app.referenceNumber} marked pending.`),
+        })
+      );
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `memberRegistry/${studentKey}`);
+  }
+}
+
+export async function approveApplicationAndActivateMember(
+  app: MembershipApplication,
+  overrides: {
+    displayName?: string;
+    membershipId?: string;
+    studentClass?: string;
+    section?: string;
+    department?: string;
+    contactNumber?: string;
+    email?: string;
+    adminNotes?: string;
+    joinedLabel?: string;
+  },
+  existingMembers: ClubMember[],
+  actor: AdminActor
+): Promise<{ memberId: string; membershipId: string; studentKey: string; displayName: string }> {
+  const studentClass = (overrides.studentClass ?? app.studentClass).trim().slice(0, 20);
+  const section = (overrides.section ?? app.section).trim().slice(0, 20);
+  const studentId = app.studentId.trim().slice(0, 40);
+  const department = (overrides.department ?? app.preferredDepartment).trim().slice(0, 120);
+  const contactNumber = (overrides.contactNumber ?? app.contactNumber).trim().slice(0, 24);
+  const email = (overrides.email ?? app.email ?? '').trim().slice(0, 180);
+  const adminNotes = (overrides.adminNotes ?? app.adminNotes ?? '').slice(0, 1500);
+  const displayName =
+    (overrides.displayName ?? deriveDefaultDisplayName(app.fullName)).trim().slice(0, 120) ||
+    deriveDefaultDisplayName(app.fullName);
+  const studentKey = app.studentKey || computeStudentKey(studentClass, section, studentId);
+
+  const existingMember = existingMembers.find(
+    (m) =>
+      m.applicationId === app.id ||
+      (m.studentKey && m.studentKey === studentKey) ||
+      computeStudentKey(m.studentClass, m.section, m.studentId) === studentKey
+  );
+
+  const usedIds = new Set(
+    existingMembers
+      .filter((m) => m.id !== existingMember?.id)
+      .map((m) => (m.membershipId || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+
+  let membershipId = (overrides.membershipId || existingMember?.membershipId || '').trim().toUpperCase();
+  if (!membershipId || !isValidMembershipId(membershipId)) {
+    membershipId = generateMembershipId();
+    while (usedIds.has(membershipId)) {
+      membershipId = generateMembershipId();
+    }
+  } else if (usedIds.has(membershipId)) {
+    throw new Error(`Membership ID ${membershipId} is already assigned to another member.`);
+  }
+
+  const memberId = existingMember?.id || makeDocId('mbr');
+  const joinedLabel =
+    (overrides.joinedLabel || existingMember?.joinedLabel || '').trim().slice(0, 60) ||
+    new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const appRef = doc(db, 'applications', app.id);
+      const memberRef = doc(db, 'members', memberId);
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+
+      tx.update(appRef, {
+        studentKey,
+        studentClass,
+        section,
+        preferredDepartment: department,
+        contactNumber,
+        email,
+        status: 'approved',
+        adminNotes,
+        updatedAt: serverTimestamp(),
+      });
+
+      const memberData = {
+        fullName: app.fullName.trim().slice(0, 120),
+        displayName,
+        membershipId,
+        studentKey,
+        studentId,
+        studentClass,
+        section,
+        department,
+        contactNumber,
+        email,
+        applicationId: app.id,
+        joinedLabel,
+        active: true,
+        memberStatus: 'active' as MemberLifecycleStatus,
+        allowReapply: false,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (existingMember) {
+        tx.update(memberRef, memberData);
+      } else {
+        tx.set(memberRef, {
+          ...memberData,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      if (regSnap.exists()) {
+        tx.update(regRef, {
+          displayName,
+          membershipId,
+          status: 'approved',
+          allowReapply: false,
+          latestApplicationId: app.id,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId,
+          status: 'approved',
+          allowReapply: false,
+          latestApplicationId: app.id,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(
+        doc(db, 'memberAuditLogs', makeDocId('aud')),
+        makeAuditLogDoc('approved', actor, {
+          memberId,
+          applicationId: app.id,
+          studentKey,
+          membershipId,
+          displayName,
+          note: `Approved application ${app.referenceNumber} and activated member ${membershipId}.`,
+        })
+      );
+    });
+
+    return { memberId, membershipId, studentKey, displayName };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `members/${memberId}`);
+  }
+}
+
+export async function createMemberFromApplication(app: MembershipApplication): Promise<string> {
+  const res = await approveApplicationAndActivateMember(
+    app,
+    {},
+    [],
+    { uid: 'admin', name: 'Admin' }
+  );
+  return res.memberId;
+}
+
+export async function createMemberManually(
+  input: {
     fullName: string;
+    displayName: string;
+    membershipId?: string;
+    studentId: string;
     studentClass: string;
     section: string;
     department: string;
@@ -421,23 +793,461 @@ export async function updateMemberAdmin(
     email: string;
     joinedLabel: string;
     active: boolean;
+  },
+  existingMembers: ClubMember[],
+  actor: AdminActor
+): Promise<{ memberId: string; membershipId: string; studentKey: string }> {
+  const fullName = input.fullName.trim().slice(0, 120);
+  const displayName = (input.displayName.trim() || fullName).slice(0, 120);
+  const studentId = input.studentId.trim().slice(0, 40);
+  const studentClass = input.studentClass.trim().slice(0, 20);
+  const section = input.section.trim().slice(0, 20);
+  const department = input.department.trim().slice(0, 120);
+  const contactNumber = input.contactNumber.trim().slice(0, 24);
+  const email = input.email.trim().slice(0, 180);
+  const joinedLabel =
+    input.joinedLabel.trim().slice(0, 60) ||
+    new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const studentKey = computeStudentKey(studentClass, section, studentId);
+
+  const duplicateMember = existingMembers.find(
+    (m) =>
+      (m.studentKey && m.studentKey === studentKey) ||
+      computeStudentKey(m.studentClass, m.section, m.studentId) === studentKey
+  );
+  if (duplicateMember) {
+    throw new Error(
+      `A member record already exists for ${studentClass} (${section}) Roll ${studentId} (${duplicateMember.fullName}). Edit or reactivate the existing record instead.`
+    );
   }
-): Promise<void> {
+
+  const usedIds = new Set(
+    existingMembers.map((m) => (m.membershipId || '').trim().toUpperCase()).filter(Boolean)
+  );
+  let membershipId = (input.membershipId || '').trim().toUpperCase();
+  if (!membershipId) {
+    membershipId = generateMembershipId();
+    while (usedIds.has(membershipId)) {
+      membershipId = generateMembershipId();
+    }
+  } else {
+    if (!isValidMembershipId(membershipId)) {
+      throw new Error('Membership ID must follow the format AVL-MBR-YYYY-XXXXXX (e.g. AVL-MBR-2026-AB12CD).');
+    }
+    if (usedIds.has(membershipId)) {
+      throw new Error(`Membership ID ${membershipId} is already in use.`);
+    }
+  }
+
+  const memberId = makeDocId('mbr');
+  const memberStatus: MemberLifecycleStatus = input.active ? 'active' : 'inactive';
+
   try {
-    await updateDoc(doc(db, 'members', id), {
-      fullName: updates.fullName.trim().slice(0, 120),
-      studentClass: updates.studentClass.trim().slice(0, 20),
-      section: updates.section.trim().slice(0, 20),
-      department: updates.department.trim().slice(0, 80),
-      contactNumber: updates.contactNumber.trim().slice(0, 24),
-      email: updates.email.trim().slice(0, 180),
-      joinedLabel: updates.joinedLabel.trim().slice(0, 60),
-      active: Boolean(updates.active),
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async (tx) => {
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+
+      tx.set(doc(db, 'members', memberId), {
+        fullName,
+        displayName,
+        membershipId,
+        studentKey,
+        studentId,
+        studentClass,
+        section,
+        department,
+        contactNumber,
+        email,
+        applicationId: '',
+        joinedLabel,
+        active: Boolean(input.active),
+        memberStatus,
+        allowReapply: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (regSnap.exists()) {
+        tx.update(regRef, {
+          displayName,
+          membershipId: input.active ? membershipId : '',
+          status: input.active ? 'approved' : 'removed',
+          allowReapply: false,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId: input.active ? membershipId : '',
+          status: input.active ? 'approved' : 'removed',
+          allowReapply: false,
+          latestApplicationId: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(
+        doc(db, 'memberAuditLogs', makeDocId('aud')),
+        makeAuditLogDoc('manual_create', actor, {
+          memberId,
+          studentKey,
+          membershipId,
+          displayName,
+          note: `Manually added member ${fullName} (${studentClass} ${section} Roll ${studentId}).`,
+        })
+      );
+    });
+
+    return { memberId, membershipId, studentKey };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `members/${memberId}`);
+  }
+}
+
+export async function updateMemberAdmin(
+  id: string,
+  updates: {
+    fullName: string;
+    displayName?: string;
+    membershipId?: string;
+    studentClass: string;
+    section: string;
+    department: string;
+    contactNumber: string;
+    email: string;
+    joinedLabel: string;
+    active: boolean;
+    memberStatus?: MemberLifecycleStatus;
+    allowReapply?: boolean;
+  },
+  existingMember?: ClubMember,
+  allMembers?: ClubMember[],
+  actor?: AdminActor
+): Promise<void> {
+  const fullName = updates.fullName.trim().slice(0, 120);
+  const displayName = (updates.displayName ?? existingMember?.displayName ?? fullName)
+    .trim()
+    .slice(0, 120);
+  const studentClass = updates.studentClass.trim().slice(0, 20);
+  const section = updates.section.trim().slice(0, 20);
+  const department = updates.department.trim().slice(0, 120);
+  const contactNumber = updates.contactNumber.trim().slice(0, 24);
+  const email = updates.email.trim().slice(0, 180);
+  const joinedLabel = updates.joinedLabel.trim().slice(0, 60);
+  const active = Boolean(updates.active);
+  const memberStatus: MemberLifecycleStatus =
+    updates.memberStatus || (active ? 'active' : 'inactive');
+  const allowReapply = active ? false : Boolean(updates.allowReapply ?? existingMember?.allowReapply ?? false);
+
+  let membershipId = (updates.membershipId ?? existingMember?.membershipId ?? '').trim().toUpperCase();
+  if (membershipId) {
+    if (!isValidMembershipId(membershipId)) {
+      throw new Error('Membership ID must follow the format AVL-MBR-YYYY-XXXXXX.');
+    }
+    if (allMembers) {
+      const collision = allMembers.find(
+        (m) => m.id !== id && (m.membershipId || '').trim().toUpperCase() === membershipId
+      );
+      if (collision) {
+        throw new Error(`Membership ID ${membershipId} is already assigned to ${collision.fullName}.`);
+      }
+    }
+  } else if (existingMember) {
+    membershipId = generateMembershipId();
+  }
+
+  const studentId = existingMember?.studentId || '';
+  const studentKey =
+    existingMember?.studentKey ||
+    (studentId ? computeStudentKey(studentClass, section, studentId) : '');
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const memberRef = doc(db, 'members', id);
+      const patch: Record<string, unknown> = {
+        fullName,
+        displayName,
+        studentClass,
+        section,
+        department,
+        contactNumber,
+        email,
+        joinedLabel,
+        active,
+        memberStatus,
+        allowReapply,
+        updatedAt: serverTimestamp(),
+      };
+      if (membershipId) patch.membershipId = membershipId;
+      if (studentKey) patch.studentKey = studentKey;
+      tx.update(memberRef, patch);
+
+      if (studentKey) {
+        const regRef = doc(db, 'memberRegistry', studentKey);
+        const regSnap = await tx.get(regRef);
+        const regStatus = active ? 'approved' : 'removed';
+        if (regSnap.exists()) {
+          tx.update(regRef, {
+            displayName,
+            membershipId: active ? membershipId : '',
+            status: regStatus,
+            allowReapply,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          tx.set(regRef, {
+            studentKey,
+            displayName,
+            membershipId: active ? membershipId : '',
+            status: regStatus,
+            allowReapply,
+            latestApplicationId: existingMember?.applicationId || '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      if (actor && studentKey) {
+        tx.set(
+          doc(db, 'memberAuditLogs', makeDocId('aud')),
+          makeAuditLogDoc('edited', actor, {
+            memberId: id,
+            applicationId: existingMember?.applicationId || '',
+            studentKey,
+            membershipId,
+            displayName,
+            note: `Updated member profile (${memberStatus}, re-apply ${allowReapply ? 'allowed' : 'closed'}).`,
+          })
+        );
+      }
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `members/${id}`);
   }
+}
+
+/**
+ * Removes a member from active club status WITHOUT deleting historical application or member records.
+ * Lets the admin control whether that student is permitted to submit a new application later.
+ */
+export async function removeMemberPreserveHistoryAdmin(
+  member: ClubMember,
+  options: { allowReapply: boolean; note?: string },
+  actor: AdminActor
+): Promise<void> {
+  const studentKey =
+    member.studentKey || computeStudentKey(member.studentClass, member.section, member.studentId);
+  const displayName = (member.displayName || member.fullName).trim().slice(0, 120);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const memberRef = doc(db, 'members', member.id);
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+
+      tx.update(memberRef, {
+        active: false,
+        memberStatus: 'removed',
+        allowReapply: Boolean(options.allowReapply),
+        studentKey,
+        removedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (regSnap.exists()) {
+        tx.update(regRef, {
+          status: 'removed',
+          membershipId: '',
+          allowReapply: Boolean(options.allowReapply),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId: '',
+          status: 'removed',
+          allowReapply: Boolean(options.allowReapply),
+          latestApplicationId: member.applicationId || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(
+        doc(db, 'memberAuditLogs', makeDocId('aud')),
+        makeAuditLogDoc('removed', actor, {
+          memberId: member.id,
+          applicationId: member.applicationId || '',
+          studentKey,
+          membershipId: member.membershipId || '',
+          displayName,
+          note:
+            options.note?.trim() ||
+            `Removed from active membership (${options.allowReapply ? 're-apply allowed' : 're-apply blocked'}).`,
+        })
+      );
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `members/${member.id}`);
+  }
+}
+
+export async function reactivateMemberAdmin(
+  member: ClubMember,
+  allMembers: ClubMember[],
+  actor: AdminActor
+): Promise<string> {
+  const studentKey =
+    member.studentKey || computeStudentKey(member.studentClass, member.section, member.studentId);
+  const displayName = (member.displayName || member.fullName).trim().slice(0, 120);
+  const usedIds = new Set(
+    allMembers
+      .filter((m) => m.id !== member.id)
+      .map((m) => (m.membershipId || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  let membershipId = (member.membershipId || '').trim().toUpperCase();
+  if (!membershipId || !isValidMembershipId(membershipId) || usedIds.has(membershipId)) {
+    membershipId = generateMembershipId();
+    while (usedIds.has(membershipId)) {
+      membershipId = generateMembershipId();
+    }
+  }
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const memberRef = doc(db, 'members', member.id);
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+
+      tx.update(memberRef, {
+        active: true,
+        memberStatus: 'active',
+        allowReapply: false,
+        membershipId,
+        displayName,
+        studentKey,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (regSnap.exists()) {
+        tx.update(regRef, {
+          displayName,
+          membershipId,
+          status: 'approved',
+          allowReapply: false,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId,
+          status: 'approved',
+          allowReapply: false,
+          latestApplicationId: member.applicationId || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(
+        doc(db, 'memberAuditLogs', makeDocId('aud')),
+        makeAuditLogDoc('reactivated', actor, {
+          memberId: member.id,
+          applicationId: member.applicationId || '',
+          studentKey,
+          membershipId,
+          displayName,
+          note: `Reactivated active club membership (${membershipId}).`,
+        })
+      );
+    });
+    return membershipId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `members/${member.id}`);
+  }
+}
+
+export async function syncLegacyMembersRegistryAdmin(
+  members: ClubMember[],
+  actor: AdminActor
+): Promise<number> {
+  const usedIds = new Set(
+    members.map((m) => (m.membershipId || '').trim().toUpperCase()).filter(Boolean)
+  );
+  let synced = 0;
+
+  for (const m of members) {
+    const needsSync = !m.studentKey || !m.membershipId || !m.displayName;
+    if (!needsSync) continue;
+
+    const studentKey = m.studentKey || computeStudentKey(m.studentClass, m.section, m.studentId);
+    const displayName = (m.displayName || deriveDefaultDisplayName(m.fullName)).slice(0, 120);
+    let membershipId = (m.membershipId || '').trim().toUpperCase();
+    if (!membershipId || !isValidMembershipId(membershipId)) {
+      membershipId = generateMembershipId();
+      while (usedIds.has(membershipId)) {
+        membershipId = generateMembershipId();
+      }
+      usedIds.add(membershipId);
+    }
+
+    await runTransaction(db, async (tx) => {
+      const regRef = doc(db, 'memberRegistry', studentKey);
+      const regSnap = await tx.get(regRef);
+      const isRemoved = m.memberStatus === 'removed';
+      const active = Boolean(m.active) && !isRemoved;
+
+      tx.update(doc(db, 'members', m.id), {
+        studentKey,
+        membershipId,
+        displayName,
+        memberStatus: isRemoved ? 'removed' : active ? 'active' : 'inactive',
+        allowReapply: Boolean(m.allowReapply),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (regSnap.exists()) {
+        tx.update(regRef, {
+          displayName,
+          membershipId: active ? membershipId : '',
+          status: active ? 'approved' : 'removed',
+          allowReapply: Boolean(m.allowReapply),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(regRef, {
+          studentKey,
+          displayName,
+          membershipId: active ? membershipId : '',
+          status: active ? 'approved' : 'removed',
+          allowReapply: Boolean(m.allowReapply),
+          latestApplicationId: m.applicationId || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(
+        doc(db, 'memberAuditLogs', makeDocId('aud')),
+        makeAuditLogDoc('registry_synced', actor, {
+          memberId: m.id,
+          applicationId: m.applicationId || '',
+          studentKey,
+          membershipId,
+          displayName,
+          note: `Synced legacy member record into one-time registry (${membershipId}).`,
+        })
+      );
+    });
+    synced++;
+  }
+  return synced;
 }
 
 export async function deleteMemberAdmin(id: string): Promise<void> {

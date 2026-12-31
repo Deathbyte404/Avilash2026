@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, Search, X, Globe, ShieldCheck } from 'lucide-react';
+import { Menu, Search, X, Globe, ShieldCheck, UserCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { AvilashCircularLogo } from './HeritageOrnament';
 import type { PageRoute } from '../types';
@@ -17,7 +17,8 @@ const NAV_ITEMS: { route: PageRoute; labelEn: string; labelBn: string }[] = [
 ];
 
 export function Navbar() {
-  const { lang, toggleLang, route, navigate, setSearchOpen } = useApp();
+  const { lang, toggleLang, route, navigate, setSearchOpen, memberSession } = useApp();
+  const isApprovedMember = memberSession?.status === 'approved' && Boolean(memberSession.displayName);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNav = (to: PageRoute) => {
@@ -100,9 +101,17 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => handleNav('/join')}
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] border border-[#C6A15B]/50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title={isApprovedMember ? memberSession!.displayName : undefined}
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] border border-[#C6A15B]/50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {lang === 'bn' ? 'সদস্য হোন' : 'Become a Member'}
+            {isApprovedMember ? (
+              <>
+                <UserCheck className="w-3.5 h-3.5 text-[#E7CD91] shrink-0" />
+                <span className="truncate max-w-[140px]">{memberSession!.displayName}</span>
+              </>
+            ) : (
+              lang === 'bn' ? 'সদস্য হোন' : 'Become a Member'
+            )}
           </button>
 
           <button
@@ -178,9 +187,16 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => handleNav('/join')}
-                className="w-full px-4 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] rounded-md text-center cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] rounded-md text-center cursor-pointer"
               >
-                {lang === 'bn' ? 'সদস্যপদের জন্য আবেদন করুন' : 'Become a Member'}
+                {isApprovedMember ? (
+                  <>
+                    <UserCheck className="w-4 h-4 text-[#E7CD91] shrink-0" />
+                    <span className="truncate">{memberSession!.displayName}</span>
+                  </>
+                ) : (
+                  lang === 'bn' ? 'সদস্যপদের জন্য আবেদন করুন' : 'Become a Member'
+                )}
               </button>
               <button
                 type="button"

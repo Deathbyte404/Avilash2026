@@ -17,8 +17,6 @@ import {
   Lock,
   LogOut,
   Mail,
-  Pencil,
-  Save,
   Settings,
   ShieldCheck,
   Trash2,
@@ -31,27 +29,26 @@ import { createSecondaryAdminAccount } from '../lib/firebase';
 import {
   addAdminRecord,
   deleteContactMessageAdmin,
-  deleteMemberAdmin,
   listAdmins,
   listAllAdmin,
   listApplicationsAdmin,
   listContactMessagesAdmin,
+  listMemberAuditLogsAdmin,
   listMembersAdmin,
   markContactMessageReviewed,
   removeAdminRecord,
   seedDepartmentsToFirestore,
   seedInitialContentToFirestore,
   updateAdminRecord,
-  updateMemberAdmin,
 } from '../lib/firestoreService';
-import { ALLOWED_CLASSES, authEmailToAdminId, formatErrorForUser } from '../utils/validation';
+import { authEmailToAdminId, formatErrorForUser } from '../utils/validation';
 import { AvilashCircularLogo } from '../components/HeritageOrnament';
-import { AppModal } from '../components/ui/AppModal';
 import { AdminApplicationsTab } from '../components/admin/AdminApplicationsTab';
 import { AdminContentCrudTab } from '../components/admin/AdminContentCrudTab';
 import { AdminDemoContentTab } from '../components/admin/AdminDemoContentTab';
 import { AdminGalleryAlbumsTab } from '../components/admin/AdminGalleryAlbumsTab';
 import { AdminHomeAboutTab } from '../components/admin/AdminHomeAboutTab';
+import { AdminMembersTab } from '../components/admin/AdminMembersTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
 import { collectDemoEntries } from '../utils/demoContent';
 import type {
@@ -64,6 +61,7 @@ import type {
   Department,
   GalleryAlbum,
   GalleryItem,
+  MemberAuditLog,
   MembershipApplication,
   NoticeItem,
   TeamProfile,
@@ -126,20 +124,7 @@ export function AdminPage() {
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
-
-  // Member edit modal state
-  const [editingMember, setEditingMember] = useState<ClubMember | null>(null);
-  const [memberDraft, setMemberDraft] = useState({
-    fullName: '',
-    studentClass: '',
-    section: '',
-    department: '',
-    contactNumber: '',
-    email: '',
-    joinedLabel: '',
-    active: true,
-  });
-  const [savingMember, setSavingMember] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<MemberAuditLog[]>([]);
 
   // New Admin / Owner account form (accessible to both Owner and Admin)
   const [newAdminId, setNewAdminId] = useState('');
@@ -171,6 +156,7 @@ export function AdminPage() {
         listAllAdmin<AchievementItem>('achievements'),
         listContactMessagesAdmin(),
         listAdmins(),
+        listMemberAuditLogsAdmin(),
       ]);
 
       const [
@@ -186,6 +172,7 @@ export function AdminPage() {
         achR,
         msgsR,
         admsR,
+        logsR,
       ] = results;
       const failedLabels: string[] = [];
 
@@ -227,6 +214,8 @@ export function AdminPage() {
 
       if (admsR.status === 'fulfilled') setAdmins(admsR.value);
       else failedLabels.push('admins');
+
+      if (logsR.status === 'fulfilled') setAuditLogs(logsR.value);
 
       await refreshPublicData();
 
@@ -471,61 +460,10 @@ export function AdminPage() {
     members.map((m) => m.applicationId).filter(Boolean)
   );
 
-  const openEditMember = (m: ClubMember) => {
-    setEditingMember(m);
-    setMemberDraft({
-      fullName: m.fullName,
-      studentClass: m.studentClass,
-      section: m.section,
-      department: m.department,
-      contactNumber: m.contactNumber,
-      email: m.email || '',
-      joinedLabel: m.joinedLabel || '',
-      active: Boolean(m.active),
-    });
+  const adminActor = {
+    uid: user.uid,
+    name: adminDisplayId || authEmailToAdminId(user.email || ''),
   };
-
-  const handleSaveMember = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingMember) return;
-    setSavingMember(true);
-    try {
-      await updateMemberAdmin(editingMember.id, memberDraft);
-      await refreshAdminData();
-      setEditingMember(null);
-      showFeedback(`Updated member profile for ${memberDraft.fullName}.`);
-    } catch (err) {
-      showFeedback(formatErrorForUser(err), true);
-    } finally {
-      setSavingMember(false);
-    }
-  };
-
-  const handleToggleMemberActive = async (m: ClubMember) => {
-    try {
-      await updateMemberAdmin(m.id, {
-        fullName: m.fullName,
-        studentClass: m.studentClass,
-        section: m.section,
-        department: m.department,
-        contactNumber: m.contactNumber,
-        email: m.email || '',
-        joinedLabel: m.joinedLabel || '',
-        active: !m.active,
-      });
-      await refreshAdminData();
-      showFeedback(`${m.fullName} marked as ${!m.active ? 'Active' : 'Inactive'}.`);
-    } catch (err) {
-      showFeedback(formatErrorForUser(err), true);
-    }
-  };
-
-  const deptNames = Array.from(
-    new Set([
-      ...liveDepartments.map((d) => d.nameEn.replace(' Department', '').trim()).filter(Boolean),
-      ...(memberDraft.department ? [memberDraft.department] : []),
-    ])
-  );
 
   const navGroups: {
     heading: string;
@@ -887,7 +825,9 @@ export function AdminPage() {
           {tab === 'applications' ? (
             <AdminApplicationsTab
               applications={applications}
+              members={members}
               existingMemberAppIds={existingMemberAppIds}
+              adminActor={adminActor}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
             />
@@ -895,94 +835,13 @@ export function AdminPage() {
 
           {/* MEMBERS */}
           {tab === 'members' ? (
-            <div className="bg-[#FCF9F2] border border-[#7B1E13]/25 rounded-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#7B1E13]/20 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-serif-display text-lg font-semibold text-[#3D1425]">
-                    Approved Club Members ({members.length})
-                  </h2>
-                  <p className="text-xs text-[#5A4A42]">
-                    {members.filter((m) => m.active).length} active ·{' '}
-                    {members.filter((m) => !m.active).length} inactive
-                  </p>
-                </div>
-              </div>
-              {members.length === 0 ? (
-                <p className="text-sm text-[#5A4A42] p-10 text-center">
-                  Approve membership applications from the Applications tab to add members here.
-                </p>
-              ) : (
-                <div className="divide-y divide-[#7B1E13]/15">
-                  {members.map((m) => (
-                    <div
-                      key={m.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8F3E9]/80"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-semibold text-[#202020]">{m.fullName}</p>
-                          <span
-                            className={`px-2 py-0.5 text-[10px] font-semibold rounded ${
-                              m.active
-                                ? 'bg-[#1E523A]/15 text-[#1E523A]'
-                                : 'bg-[#7B1E13]/10 text-[#7B1E13]'
-                            }`}
-                          >
-                            {m.active ? 'Active' : 'Inactive'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#4A3B35] tabular-nums">
-                          {m.studentClass} ({m.section}) · Roll {m.studentId} · {m.department}
-                        </p>
-                        <p className="text-xs text-[#5A4A42] tabular-nums">
-                          {m.contactNumber}
-                          {m.email ? ` · ${m.email}` : ''}
-                          {m.joinedLabel ? ` · Joined ${m.joinedLabel}` : ''}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleMemberActive(m)}
-                          className={`px-2.5 py-1.5 text-xs font-medium border rounded cursor-pointer ${
-                            m.active
-                              ? 'bg-[#F3EAD7] text-[#3D1425] border-[#7B1E13]/25 hover:bg-[#E7D8BA]'
-                              : 'bg-[#1E523A] text-white border-[#1E523A] hover:bg-[#17412E]'
-                          }`}
-                        >
-                          {m.active ? 'Set Inactive' : 'Set Active'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditMember(m)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (!window.confirm(`Remove ${m.fullName} from Members?`)) return;
-                            try {
-                              await deleteMemberAdmin(m.id);
-                              await refreshAdminData();
-                              showFeedback(`Removed ${m.fullName}.`);
-                            } catch (err) {
-                              showFeedback(formatErrorForUser(err), true);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7B1E13] bg-white border border-[#7B1E13]/30 hover:bg-[#7B1E13]/10 rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <AdminMembersTab
+              members={members}
+              auditLogs={auditLogs}
+              adminActor={adminActor}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
+            />
           ) : null}
 
           {/* ARTICLES */}
@@ -1558,140 +1417,6 @@ export function AdminPage() {
           ) : null}
         </main>
       </div>
-
-      {/* Member Edit Modal (Portal-mounted, fixed Header/Footer, scrollable Body) */}
-      <AppModal
-        open={Boolean(editingMember)}
-        onClose={() => setEditingMember(null)}
-        size="md"
-        subtitle={editingMember ? `Roll ${editingMember.studentId}` : undefined}
-        title="Edit Member Profile"
-        closeOnBackdrop={!savingMember}
-        footer={
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setEditingMember(null)}
-              disabled={savingMember}
-              className="px-4 py-2 text-xs font-medium bg-white text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#FCF9F2] rounded-md cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="edit-member-form"
-              disabled={savingMember}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] disabled:opacity-60 rounded-md cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {savingMember ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        }
-      >
-        <form id="edit-member-form" onSubmit={handleSaveMember} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-              Full Name <span className="text-[#7B1E13]">*</span>
-            </label>
-            <input
-              required
-              maxLength={120}
-              value={memberDraft.fullName}
-              onChange={(e) => setMemberDraft((p) => ({ ...p, fullName: e.target.value }))}
-              className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#3D1425] mb-1">Class</label>
-              <select
-                value={memberDraft.studentClass}
-                onChange={(e) => setMemberDraft((p) => ({ ...p, studentClass: e.target.value }))}
-                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-              >
-                {ALLOWED_CLASSES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#3D1425] mb-1">Section</label>
-              <input
-                maxLength={20}
-                value={memberDraft.section}
-                onChange={(e) => setMemberDraft((p) => ({ ...p, section: e.target.value }))}
-                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                Department
-              </label>
-              <select
-                value={memberDraft.department}
-                onChange={(e) => setMemberDraft((p) => ({ ...p, department: e.target.value }))}
-                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-              >
-                {deptNames.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                Joined Date Label
-              </label>
-              <input
-                maxLength={60}
-                value={memberDraft.joinedLabel}
-                onChange={(e) => setMemberDraft((p) => ({ ...p, joinedLabel: e.target.value }))}
-                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                Contact Number
-              </label>
-              <input
-                maxLength={24}
-                value={memberDraft.contactNumber}
-                onChange={(e) =>
-                  setMemberDraft((p) => ({ ...p, contactNumber: e.target.value }))
-                }
-                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#3D1425] mb-1">Email</label>
-              <input
-                type="email"
-                maxLength={180}
-                value={memberDraft.email}
-                onChange={(e) => setMemberDraft((p) => ({ ...p, email: e.target.value }))}
-                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-              />
-            </div>
-          </div>
-          <label className="flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-[#202020] bg-[#F8F3E9] border border-[#7B1E13]/20 rounded-md cursor-pointer">
-            <input
-              type="checkbox"
-              checked={memberDraft.active}
-              onChange={(e) => setMemberDraft((p) => ({ ...p, active: e.target.checked }))}
-              className="w-4 h-4 accent-[#641E32]"
-            />
-            <span>Active Club Member</span>
-          </label>
-        </form>
-      </AppModal>
     </div>
   );
 }

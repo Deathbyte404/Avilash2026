@@ -14,6 +14,7 @@ import {
   Calendar,
   Bell,
   User,
+  UserCheck,
   Users,
   Images,
 } from 'lucide-react';
@@ -91,7 +92,8 @@ const ACTIVITY_ITEMS = [
 ];
 
 export function HomePage() {
-  const { lang, navigate, siteContent, departments, events, articles, notices } = useApp();
+  const { lang, navigate, siteContent, departments, events, articles, notices, memberSession } = useApp();
+  const isApprovedMember = memberSession?.status === 'approved' && Boolean(memberSession.displayName);
 
   const featuredEvents = events.slice(0, 3);
   const featuredArticles = articles.slice(0, 3);
@@ -205,12 +207,22 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => navigate(primaryRoute)}
+                title={isApprovedMember && primaryRoute === '/join' ? memberSession!.displayName : undefined}
                 className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm font-semibold bg-[#C6A15B] text-[#260B15] hover:bg-[#D8B673] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                {lang === 'bn'
-                  ? siteContent.heroPrimaryBtnBn || 'সদস্য হোন'
-                  : siteContent.heroPrimaryBtnEn || 'Become a Member'}
-                <ArrowRight className="w-4 h-4 shrink-0" />
+                {isApprovedMember && primaryRoute === '/join' ? (
+                  <>
+                    <UserCheck className="w-4 h-4 shrink-0" />
+                    <span className="truncate max-w-[180px]">{memberSession!.displayName}</span>
+                  </>
+                ) : (
+                  <>
+                    {lang === 'bn'
+                      ? siteContent.heroPrimaryBtnBn || 'সদস্য হোন'
+                      : siteContent.heroPrimaryBtnEn || 'Become a Member'}
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </>
+                )}
               </button>
               <button
                 type="button"
@@ -616,12 +628,22 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate(ctaRoute)}
+              title={isApprovedMember && ctaRoute === '/join' ? memberSession!.displayName : undefined}
               className="inline-flex items-center gap-2 px-8 py-4 text-sm font-semibold bg-[#C6A15B] text-[#260B15] hover:bg-[#D8B673] rounded-md transition-colors cursor-pointer"
             >
-              {lang === 'bn'
-                ? siteContent.ctaBtnBn || 'সদস্যপদের জন্য আবেদন করুন'
-                : siteContent.ctaBtnEn || 'Apply for Membership'}
-              <ArrowRight className="w-4 h-4" />
+              {isApprovedMember && ctaRoute === '/join' ? (
+                <>
+                  <UserCheck className="w-4 h-4 shrink-0" />
+                  <span className="truncate max-w-[200px]">{memberSession!.displayName}</span>
+                </>
+              ) : (
+                <>
+                  {lang === 'bn'
+                    ? siteContent.ctaBtnBn || 'সদস্যপদের জন্য আবেদন করুন'
+                    : siteContent.ctaBtnEn || 'Apply for Membership'}
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </div>

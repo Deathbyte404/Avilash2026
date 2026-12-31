@@ -80,6 +80,7 @@ service cloud.firestore {
     function isValidApplication(data) {
       return isStr(data.referenceNumber, 10, 24)
         && data.referenceNumber.matches('^AVL-[0-9]{4}-[A-Z0-9]{4,8}$')
+        && (!('studentKey' in data) || isValidId(data.studentKey))
         && isStr(data.fullName, 2, 120)
         && isStr(data.studentId, 1, 40)
         && isStr(data.studentClass, 1, 20)
@@ -112,10 +113,44 @@ service cloud.firestore {
         && isStr(data.contactNumber, 7, 24)
         && isOptStrField(data, 'email', 180)
         && isOptStrField(data, 'applicationId', 128)
+        && isOptStrField(data, 'membershipId', 40)
+        && isOptStrField(data, 'displayName', 120)
+        && (!('studentKey' in data) || data.studentKey == '' || isValidId(data.studentKey))
+        && (!('memberStatus' in data) || data.memberStatus in ['active', 'inactive', 'removed'])
+        && isOptBoolField(data, 'allowReapply')
+        && isOptTimestampField(data, 'removedAt')
         && isStr(data.joinedLabel, 2, 60)
         && data.active is bool
         && isOptTimestampField(data, 'createdAt')
         && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberRegistry(data) {
+      return isValidId(data.studentKey)
+        && isStr(data.displayName, 2, 120)
+        && isOptStr(data.membershipId, 40)
+        && (data.membershipId == '' || data.membershipId.matches('^AVL-MBR-[0-9]{4}-[A-Z0-9]{4,10}$'))
+        && data.status in ['pending', 'approved', 'rejected', 'removed']
+        && data.allowReapply is bool
+        && isOptStr(data.latestApplicationId, 128)
+        && isOptTimestampField(data, 'createdAt')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberAuditLog(data) {
+      return data.action in [
+          'approved', 'rejected', 'pending', 'manual_create',
+          'edited', 'removed', 'reactivated', 'allow_reapply_changed', 'registry_synced'
+        ]
+        && isOptStr(data.memberId, 128)
+        && isOptStr(data.applicationId, 128)
+        && isValidId(data.studentKey)
+        && isOptStr(data.membershipId, 40)
+        && isStr(data.displayName, 1, 120)
+        && isOptStr(data.note, 500)
+        && isValidId(data.performedByUid)
+        && isStr(data.performedByName, 1, 120)
+        && data.createdAt is timestamp;
     }
 
     function isValidDepartment(data) {
@@ -308,20 +343,20 @@ service cloud.firestore {
       allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
     }
 
-    // 2. Membership Applications (STRICT PII ISOLATION)
+    // 2. Membership Applications (STRICT PII ISOLATION + ATOMIC ONE-TIME CHECK)
     match /applications/{applicationId} {
       allow get: if isValidId(applicationId) && isAdmin();
       allow list: if isAdmin();
       allow create: if isValidId(applicationId)
         && isValidApplication(incoming())
         && incoming().keys().hasAll([
-          'referenceNumber', 'fullName', 'studentId', 'studentClass', 'section',
+          'referenceNumber', 'studentKey', 'fullName', 'studentId', 'studentClass', 'section',
           'contactNumber', 'email', 'interests', 'preferredDepartment', 'hasParticipated',
           'experienceDetails', 'motivation', 'skillsToDevelop', 'consentAccepted',
           'guardianConsentConfirmed', 'status', 'adminNotes', 'createdAt', 'updatedAt'
         ])
         && incoming().keys().hasOnly([
-          'referenceNumber', 'fullName', 'studentId', 'studentClass', 'section',
+          'referenceNumber', 'studentKey', 'fullName', 'studentId', 'studentClass', 'section',
           'contactNumber', 'email', 'interests', 'preferredDepartment', 'hasParticipated',
           'experienceDetails', 'motivation', 'skillsToDevelop', 'consentAccepted',
           'guardianConsentConfirmed', 'status', 'adminNotes', 'createdAt', 'updatedAt'
@@ -331,12 +366,15 @@ service cloud.firestore {
         && incoming().consentAccepted == true
         && incoming().guardianConsentConfirmed == true
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/memberRegistry/$(incoming().studentKey)).data.status == 'pending'
+        && getAfter(/databases/$(database)/documents/memberRegistry/$(incoming().studentKey)).data.allowReapply == false
+        && getAfter(/databases/$(database)/documents/memberRegistry/$(incoming().studentKey)).data.latestApplicationId == applicationId;
       allow update: if isValidId(applicationId)
         && isAdmin()
         && isValidApplication(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'studentClass', 'section', 'preferredDepartment', 'contactNumber', 'email',
+          'studentKey', 'studentClass', 'section', 'preferredDepartment', 'contactNumber', 'email',
           'status', 'adminNotes', 'updatedAt'
         ])
         && incoming().referenceNumber == existing().referenceNumber
@@ -345,7 +383,58 @@ service cloud.firestore {
       allow delete: if isValidId(applicationId) && isAdmin();
     }
 
-    // 3. Approved Club Members (STRICT PII ISOLATION)
+    // 2b. One-Time Member Registry (NO PII — used for DB-level duplicate prevention & per-member nav display name)
+    match /memberRegistry/{studentKey} {
+      allow get: if isValidId(studentKey);
+      allow list: if isAdmin();
+      allow create: if isValidId(studentKey)
+        && isValidMemberRegistry(incoming())
+        && incoming().keys().hasAll([
+          'studentKey', 'displayName', 'membershipId', 'status',
+          'allowReapply', 'latestApplicationId', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'studentKey', 'displayName', 'membershipId', 'status',
+          'allowReapply', 'latestApplicationId', 'createdAt', 'updatedAt'
+        ])
+        && incoming().studentKey == studentKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().status == 'pending'
+            && incoming().membershipId == ''
+            && incoming().allowReapply == false
+            && isValidId(incoming().latestApplicationId)
+            && getAfter(/databases/$(database)/documents/applications/$(incoming().latestApplicationId)).data.studentKey == studentKey
+            && getAfter(/databases/$(database)/documents/applications/$(incoming().latestApplicationId)).data.status == 'pending'
+          )
+        );
+      allow update: if isValidId(studentKey)
+        && isValidMemberRegistry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'membershipId', 'status', 'allowReapply', 'latestApplicationId', 'updatedAt'
+        ])
+        && incoming().studentKey == existing().studentKey
+        && createdAtUnchanged()
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().status in ['rejected', 'removed']
+            && existing().allowReapply == true
+            && incoming().status == 'pending'
+            && incoming().allowReapply == false
+            && incoming().membershipId == ''
+            && isValidId(incoming().latestApplicationId)
+            && incoming().latestApplicationId != existing().latestApplicationId
+            && getAfter(/databases/$(database)/documents/applications/$(incoming().latestApplicationId)).data.studentKey == studentKey
+            && getAfter(/databases/$(database)/documents/applications/$(incoming().latestApplicationId)).data.status == 'pending'
+          )
+        );
+      allow delete: if isValidId(studentKey) && isAdmin();
+    }
+
+    // 3. Approved Club Members (STRICT PII ISOLATION — Admin Only)
     match /members/{memberId} {
       allow get: if isValidId(memberId) && isAdmin();
       allow list: if isAdmin();
@@ -358,7 +447,9 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'fullName', 'studentId', 'studentClass', 'section', 'department',
-          'contactNumber', 'email', 'applicationId', 'joinedLabel', 'active', 'createdAt', 'updatedAt'
+          'contactNumber', 'email', 'applicationId', 'membershipId', 'displayName',
+          'studentKey', 'memberStatus', 'allowReapply', 'removedAt', 'joinedLabel',
+          'active', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -366,11 +457,34 @@ service cloud.firestore {
         && isAdmin()
         && isValidMember(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'fullName', 'studentClass', 'section', 'department', 'contactNumber', 'email', 'joinedLabel', 'active', 'updatedAt'
+          'fullName', 'studentId', 'studentClass', 'section', 'department',
+          'contactNumber', 'email', 'applicationId', 'membershipId', 'displayName',
+          'studentKey', 'memberStatus', 'allowReapply', 'removedAt', 'joinedLabel',
+          'active', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // 3a. Immutable Administrative Membership Audit Logs (Admin Only)
+    match /memberAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidMemberAuditLog(incoming())
+        && incoming().keys().hasAll([
+          'action', 'memberId', 'applicationId', 'studentKey', 'membershipId',
+          'displayName', 'note', 'performedByUid', 'performedByName', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'action', 'memberId', 'applicationId', 'studentKey', 'membershipId',
+          'displayName', 'note', 'performedByUid', 'performedByName', 'createdAt'
+        ])
+        && incoming().performedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // 3b. Cultural Departments (Full Admin CRUD)

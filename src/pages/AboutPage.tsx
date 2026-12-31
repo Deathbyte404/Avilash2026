@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen, UserCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CULTURAL_IMAGES } from '../data/seedData';
 import { parseLinesList } from '../utils/validation';
@@ -12,7 +12,8 @@ import {
 } from '../components/HeritageOrnament';
 
 export function AboutPage() {
-  const { lang, navigate, siteContent } = useApp();
+  const { lang, navigate, siteContent, memberSession } = useApp();
+  const isApprovedMember = memberSession?.status === 'approved' && Boolean(memberSession.displayName);
 
   const objectives = parseLinesList(lang === 'bn' ? siteContent.objectivesBn : siteContent.objectivesEn);
 
@@ -206,10 +207,20 @@ export function AboutPage() {
             <button
               type="button"
               onClick={() => navigate('/join')}
+              title={isApprovedMember ? memberSession!.displayName : undefined}
               className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md transition-colors cursor-pointer"
             >
-              {lang === 'bn' ? 'সদস্য হোন' : 'Become a Member'}
-              <ArrowRight className="w-4 h-4" />
+              {isApprovedMember ? (
+                <>
+                  <UserCheck className="w-4 h-4 text-[#E7CD91] shrink-0" />
+                  <span className="truncate max-w-[180px]">{memberSession!.displayName}</span>
+                </>
+              ) : (
+                <>
+                  {lang === 'bn' ? 'সদস্য হোন' : 'Become a Member'}
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </div>
