@@ -28,13 +28,21 @@ export function AdminSiteSettingsTab({
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidSafeUrl(draft.facebookUrl) || !isValidSafeUrl(draft.instagramUrl) || !isValidSafeUrl(draft.youtubeUrl)) {
+    const cleaned: SiteContent = {
+      ...draft,
+      facebookUrl: (draft.facebookUrl || '').trim(),
+      instagramUrl: (draft.instagramUrl || '').trim(),
+      youtubeUrl: (draft.youtubeUrl || '').trim(),
+      officialEmail: (draft.officialEmail || '').trim(),
+      officialPhone: (draft.officialPhone || '').trim(),
+    };
+    if (!isValidSafeUrl(cleaned.facebookUrl) || !isValidSafeUrl(cleaned.instagramUrl) || !isValidSafeUrl(cleaned.youtubeUrl)) {
       onFeedback('Social media URLs must start with https:// or be left blank.', true);
       return;
     }
     setSaving(true);
     try {
-      await saveSiteContent(draft, uid);
+      await saveSiteContent(cleaned, uid);
       await onPublished();
       onFeedback('Contact, social links, and club pledge saved and published live.');
     } catch (err) {

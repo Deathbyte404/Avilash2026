@@ -17,6 +17,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { sanitizeSiteContentPayload, stripUndefinedFields } from '../utils/siteContent';
 import {
   DEFAULT_SITE_CONTENT,
   DEPARTMENTS,
@@ -82,11 +83,16 @@ export async function fetchSiteContentWithStatus(): Promise<{ content: SiteConte
 export async function saveSiteContent(content: SiteContent, uid: string): Promise<void> {
   const path = 'siteContent/main';
   try {
-    await setDoc(doc(db, 'siteContent', 'main'), {
-      ...content,
-      updatedAt: serverTimestamp(),
-      updatedBy: uid,
-    });
+    const sanitized = sanitizeSiteContentPayload(content, uid);
+    await setDoc(
+      doc(db, 'siteContent', 'main'),
+      {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      },
+      { merge: true }
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -484,15 +490,16 @@ export async function upsertAdminDoc<T extends Record<string, unknown>>(
 ): Promise<string> {
   const id = existingId || makeDocId(colName.slice(0, 3));
   const path = `${colName}/${id}`;
+  const cleanData = stripUndefinedFields(data);
   try {
     if (existingId) {
       await updateDoc(doc(db, colName, id), {
-        ...data,
+        ...cleanData,
         updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(doc(db, colName, id), {
-        ...data,
+        ...cleanData,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -527,30 +534,50 @@ export async function deleteAdminDoc(colName: string, id: string): Promise<void>
 }
 
 // ---- Explicit One-Click Seed Sample Content (Admin-Only, Guarded) ----
+async function writeSeedDocPreservingCreatedAt(
+  batch: ReturnType<typeof writeBatch>,
+  colName: string,
+  docId: string,
+  data: Record<string, unknown>
+): Promise<void> {
+  const ref = doc(db, colName, docId);
+  const snap = await getDoc(ref);
+  const cleanData = stripUndefinedFields(data);
+  if (snap.exists()) {
+    batch.set(ref, { ...cleanData, updatedAt: serverTimestamp() }, { merge: true });
+  } else {
+    batch.set(ref, {
+      ...cleanData,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
 export async function seedDepartmentsToFirestore(): Promise<void> {
   try {
     const batch = writeBatch(db);
-    DEPARTMENTS.forEach((dept, idx) => {
-      batch.set(doc(db, 'departments', dept.id), {
-        slug: dept.slug,
-        nameEn: dept.nameEn,
-        nameBn: dept.nameBn,
-        shortDescEn: dept.shortDescEn,
-        shortDescBn: dept.shortDescBn,
-        fullDescEn: dept.fullDescEn,
-        fullDescBn: dept.fullDescBn,
-        activitiesEn: dept.activitiesEn,
-        activitiesBn: dept.activitiesBn,
-        skillsEn: dept.skillsEn,
-        skillsBn: dept.skillsBn,
-        imageUrl: dept.imageUrl,
-        orderIndex: dept.orderIndex ?? idx + 1,
-        published: true,
-        isSample: false,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    });
+    await Promise.all(
+      DEPARTMENTS.map((dept, idx) =>
+        writeSeedDocPreservingCreatedAt(batch, 'departments', dept.id, {
+          slug: dept.slug,
+          nameEn: dept.nameEn,
+          nameBn: dept.nameBn,
+          shortDescEn: dept.shortDescEn,
+          shortDescBn: dept.shortDescBn,
+          fullDescEn: dept.fullDescEn,
+          fullDescBn: dept.fullDescBn,
+          activitiesEn: dept.activitiesEn,
+          activitiesBn: dept.activitiesBn,
+          skillsEn: dept.skillsEn,
+          skillsBn: dept.skillsBn,
+          imageUrl: dept.imageUrl,
+          orderIndex: dept.orderIndex ?? idx + 1,
+          published: true,
+          isSample: false,
+        })
+      )
+    );
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'batch-seed-departments');
@@ -561,90 +588,88 @@ export async function seedInitialContentToFirestore(uid: string): Promise<void> 
   try {
     const batch = writeBatch(db);
 
-    batch.set(doc(db, 'siteContent', 'main'), {
-      ...DEFAULT_SITE_CONTENT,
-      updatedAt: serverTimestamp(),
-      updatedBy: uid,
-    });
+    const sanitizedSiteContent = sanitizeSiteContentPayload(DEFAULT_SITE_CONTENT, uid);
+    batch.set(
+      doc(db, 'siteContent', 'main'),
+      {
+        ...sanitizedSiteContent,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      },
+      { merge: true }
+    );
+
+    const tasks: Promise<void>[] = [];
 
     DEPARTMENTS.forEach((dept, idx) => {
-      batch.set(doc(db, 'departments', dept.id), {
-        slug: dept.slug,
-        nameEn: dept.nameEn,
-        nameBn: dept.nameBn,
-        shortDescEn: dept.shortDescEn,
-        shortDescBn: dept.shortDescBn,
-        fullDescEn: dept.fullDescEn,
-        fullDescBn: dept.fullDescBn,
-        activitiesEn: dept.activitiesEn,
-        activitiesBn: dept.activitiesBn,
-        skillsEn: dept.skillsEn,
-        skillsBn: dept.skillsBn,
-        imageUrl: dept.imageUrl,
-        orderIndex: dept.orderIndex ?? idx + 1,
-        published: true,
-        isSample: false,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'departments', dept.id, {
+          slug: dept.slug,
+          nameEn: dept.nameEn,
+          nameBn: dept.nameBn,
+          shortDescEn: dept.shortDescEn,
+          shortDescBn: dept.shortDescBn,
+          fullDescEn: dept.fullDescEn,
+          fullDescBn: dept.fullDescBn,
+          activitiesEn: dept.activitiesEn,
+          activitiesBn: dept.activitiesBn,
+          skillsEn: dept.skillsEn,
+          skillsBn: dept.skillsBn,
+          imageUrl: dept.imageUrl,
+          orderIndex: dept.orderIndex ?? idx + 1,
+          published: true,
+          isSample: false,
+        })
+      );
     });
 
     INITIAL_SAMPLE_EVENTS.forEach((ev, idx) => {
-      batch.set(doc(db, 'events', `sample-event-${idx + 1}`), {
-        ...ev,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'events', `sample-event-${idx + 1}`, { ...ev })
+      );
     });
 
     INITIAL_SAMPLE_ARTICLES.forEach((art, idx) => {
-      batch.set(doc(db, 'articles', `sample-article-${idx + 1}`), {
-        ...art,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'articles', `sample-article-${idx + 1}`, { ...art })
+      );
     });
 
     INITIAL_SAMPLE_GALLERY.forEach((g, idx) => {
-      batch.set(doc(db, 'gallery', `sample-gallery-${idx + 1}`), {
-        ...g,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'gallery', `sample-gallery-${idx + 1}`, { ...g })
+      );
     });
 
     INITIAL_SAMPLE_GALLERY_ALBUMS.forEach((alb, idx) => {
-      batch.set(doc(db, 'galleryAlbums', `sample-album-${idx + 1}`), {
-        ...alb,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'galleryAlbums', `sample-album-${idx + 1}`, {
+          ...alb,
+        })
+      );
     });
 
     INITIAL_SAMPLE_NOTICES.forEach((n, idx) => {
-      batch.set(doc(db, 'notices', `sample-notice-${idx + 1}`), {
-        ...n,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'notices', `sample-notice-${idx + 1}`, { ...n })
+      );
     });
 
     INITIAL_TEAM_PLACEHOLDERS.forEach((t, idx) => {
-      batch.set(doc(db, 'team', `placeholder-team-${idx + 1}`), {
-        ...t,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'team', `placeholder-team-${idx + 1}`, { ...t })
+      );
     });
 
     INITIAL_SAMPLE_ACHIEVEMENTS.forEach((a, idx) => {
-      batch.set(doc(db, 'achievements', `sample-achievement-${idx + 1}`), {
-        ...a,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tasks.push(
+        writeSeedDocPreservingCreatedAt(batch, 'achievements', `sample-achievement-${idx + 1}`, {
+          ...a,
+        })
+      );
     });
 
+    await Promise.all(tasks);
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'batch-seed');

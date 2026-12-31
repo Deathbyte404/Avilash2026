@@ -14,6 +14,8 @@ import {
   Calendar,
   Bell,
   User,
+  Users,
+  Images,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CULTURAL_IMAGES } from '../data/seedData';
@@ -199,25 +201,41 @@ export function HomePage() {
               {lang === 'bn' ? siteContent.heroDescriptionBn : siteContent.heroDescriptionEn}
             </p>
 
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => navigate(primaryRoute)}
-                className="inline-flex items-center gap-2 px-7 py-3.5 text-sm font-semibold bg-[#C6A15B] text-[#260B15] hover:bg-[#D8B673] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm font-semibold bg-[#C6A15B] text-[#260B15] hover:bg-[#D8B673] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 {lang === 'bn'
                   ? siteContent.heroPrimaryBtnBn || 'সদস্য হোন'
                   : siteContent.heroPrimaryBtnEn || 'Become a Member'}
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
               <button
                 type="button"
                 onClick={() => navigate(secondaryRoute)}
-                className="inline-flex items-center gap-2 px-7 py-3.5 text-sm font-medium bg-[#3D1425]/70 text-[#F8F3E9] border border-[#C6A15B]/60 hover:bg-[#641E32] rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm font-medium bg-[#3D1425]/70 text-[#F8F3E9] border border-[#C6A15B]/60 hover:bg-[#641E32] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 {lang === 'bn'
                   ? siteContent.heroSecondaryBtnBn || 'অভিলাষকে জানুন'
                   : siteContent.heroSecondaryBtnEn || 'Explore Avilash'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/team')}
+                className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm font-medium bg-[#3D1425]/70 text-[#F8F3E9] border border-[#C6A15B]/60 hover:bg-[#641E32] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Users className="w-4 h-4 text-[#E7CD91] shrink-0" />
+                {lang === 'bn' ? 'সদস্য ও দল' : 'Team Members'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/gallery')}
+                className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm font-medium bg-[#3D1425]/70 text-[#F8F3E9] border border-[#C6A15B]/60 hover:bg-[#641E32] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Images className="w-4 h-4 text-[#E7CD91] shrink-0" />
+                {lang === 'bn' ? 'গ্যালারি' : 'Gallery'}
               </button>
             </div>
           </motion.div>

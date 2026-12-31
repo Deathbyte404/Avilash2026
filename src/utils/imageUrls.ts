@@ -9,7 +9,7 @@ export interface ImageUrlEntry {
   captionBn?: string;
 }
 
-export const MAX_IMAGE_URL_LENGTH = 1000;
+export const MAX_IMAGE_URL_LENGTH = 2000;
 export const DEFAULT_MAX_MULTI_IMAGES = 30;
 export const MAX_ALBUM_IMAGES = 60;
 
