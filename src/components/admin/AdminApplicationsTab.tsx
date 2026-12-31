@@ -21,11 +21,9 @@ import {
   deleteApplicationAdmin,
   updateApplicationDetailsAdmin,
 } from '../../lib/firestoreService';
-import { DEPARTMENTS } from '../../data/seedData';
+import { useApp } from '../../context/AppContext';
 import { AppModal } from '../ui/AppModal';
 import type { ApplicationStatus, MembershipApplication } from '../../types';
-
-const DEPT_NAMES = DEPARTMENTS.map((d) => d.nameEn.replace(' Department', ''));
 
 export function AdminApplicationsTab({
   applications,
@@ -38,6 +36,7 @@ export function AdminApplicationsTab({
   onRefresh: () => Promise<void>;
   onFeedback: (msg: string, isError?: boolean) => void;
 }) {
+  const { departments } = useApp();
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
@@ -56,6 +55,22 @@ export function AdminApplicationsTab({
   const filtered = useMemo(
     () => filterApplications(applications, search, classFilter, deptFilter, statusFilter),
     [applications, search, classFilter, deptFilter, statusFilter]
+  );
+
+  const deptNames = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...departments.map((d) => d.nameEn.replace(' Department', '').trim()).filter(Boolean),
+          ...applications.map((a) => a.preferredDepartment).filter(Boolean),
+        ])
+      ),
+    [departments, applications]
+  );
+
+  const modalDeptNames = useMemo(
+    () => Array.from(new Set([...deptNames, ...(deptDraft ? [deptDraft] : [])])),
+    [deptNames, deptDraft]
   );
 
   const handleExportCsv = () => {
@@ -204,7 +219,7 @@ export function AdminApplicationsTab({
             className="px-3 py-2 text-xs bg-white border border-[#7B1E13]/25 rounded-md"
           >
             <option value="all">All Departments</option>
-            {DEPT_NAMES.map((d) => (
+            {deptNames.map((d) => (
               <option key={d} value={d}>
                 {d}
               </option>
@@ -493,7 +508,7 @@ export function AdminApplicationsTab({
                   onChange={(e) => setDeptDraft(e.target.value)}
                   className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
                 >
-                  {DEPT_NAMES.map((d) => (
+                  {modalDeptNames.map((d) => (
                     <option key={d} value={d}>
                       {d}
                     </option>

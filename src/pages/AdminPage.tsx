@@ -8,7 +8,11 @@ import {
   Database,
   Eye,
   EyeOff,
+  Home,
   Image as ImageIcon,
+  Images,
+  Info,
+  Layers,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -22,7 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { CULTURAL_IMAGES, DEPARTMENTS } from '../data/seedData';
+import { CULTURAL_IMAGES } from '../data/seedData';
 import { createSecondaryAdminAccount } from '../lib/firebase';
 import {
   addAdminRecord,
@@ -35,6 +39,7 @@ import {
   listMembersAdmin,
   markContactMessageReviewed,
   removeAdminRecord,
+  seedDepartmentsToFirestore,
   seedInitialContentToFirestore,
   updateAdminRecord,
   updateMemberAdmin,
@@ -44,6 +49,8 @@ import { AvilashCircularLogo } from '../components/HeritageOrnament';
 import { AppModal } from '../components/ui/AppModal';
 import { AdminApplicationsTab } from '../components/admin/AdminApplicationsTab';
 import { AdminContentCrudTab } from '../components/admin/AdminContentCrudTab';
+import { AdminGalleryAlbumsTab } from '../components/admin/AdminGalleryAlbumsTab';
+import { AdminHomeAboutTab } from '../components/admin/AdminHomeAboutTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
 import type {
   AchievementItem,
@@ -52,20 +59,24 @@ import type {
   ClubMember,
   ContactMessage,
   CulturalEvent,
+  Department,
+  GalleryAlbum,
   GalleryItem,
   MembershipApplication,
   NoticeItem,
   TeamProfile,
 } from '../types';
 
-const DEPT_NAMES = DEPARTMENTS.map((d) => d.nameEn.replace(' Department', ''));
-
 type AdminTab =
   | 'overview'
+  | 'home'
+  | 'about'
+  | 'departments'
   | 'applications'
   | 'members'
   | 'articles'
   | 'events'
+  | 'galleryAlbums'
   | 'gallery'
   | 'notices'
   | 'team'
@@ -84,6 +95,7 @@ export function AdminPage() {
     signInWithAdminId,
     logout,
     siteContent,
+    departments: liveDepartments,
     refreshPublicData,
     navigate,
   } = useApp();
@@ -101,8 +113,10 @@ export function AdminPage() {
 
   const [applications, setApplications] = useState<MembershipApplication[]>([]);
   const [members, setMembers] = useState<ClubMember[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [events, setEvents] = useState<CulturalEvent[]>([]);
+  const [galleryAlbums, setGalleryAlbums] = useState<GalleryAlbum[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [team, setTeam] = useState<TeamProfile[]>([]);
@@ -144,8 +158,10 @@ export function AdminPage() {
       const results = await Promise.allSettled([
         listApplicationsAdmin(),
         listMembersAdmin(),
+        listAllAdmin<Department>('departments'),
         listAllAdmin<ArticleItem>('articles'),
         listAllAdmin<CulturalEvent>('events'),
+        listAllAdmin<GalleryAlbum>('galleryAlbums'),
         listAllAdmin<GalleryItem>('gallery'),
         listAllAdmin<NoticeItem>('notices'),
         listAllAdmin<TeamProfile>('team'),
@@ -154,7 +170,20 @@ export function AdminPage() {
         listAdmins(),
       ]);
 
-      const [appsR, mbrsR, artsR, evsR, galR, notsR, tmR, achR, msgsR, admsR] = results;
+      const [
+        appsR,
+        mbrsR,
+        depsR,
+        artsR,
+        evsR,
+        albR,
+        galR,
+        notsR,
+        tmR,
+        achR,
+        msgsR,
+        admsR,
+      ] = results;
       const failedLabels: string[] = [];
 
       if (appsR.status === 'fulfilled') setApplications(appsR.value);
@@ -163,11 +192,20 @@ export function AdminPage() {
       if (mbrsR.status === 'fulfilled') setMembers(mbrsR.value);
       else failedLabels.push('members');
 
+      if (depsR.status === 'fulfilled') {
+        setDepartments(
+          [...depsR.value].sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99))
+        );
+      } else failedLabels.push('departments');
+
       if (artsR.status === 'fulfilled') setArticles(artsR.value);
       else failedLabels.push('articles');
 
       if (evsR.status === 'fulfilled') setEvents(evsR.value);
       else failedLabels.push('events');
+
+      if (albR.status === 'fulfilled') setGalleryAlbums(albR.value);
+      else failedLabels.push('gallery albums');
 
       if (galR.status === 'fulfilled') setGallery(galR.value);
       else failedLabels.push('gallery');
@@ -470,26 +508,78 @@ export function AdminPage() {
     }
   };
 
-  const navItems: { key: AdminTab; label: string; Icon: React.ElementType }[] = [
-    { key: 'overview', label: 'Overview', Icon: LayoutDashboard },
-    { key: 'applications', label: `Applications (${applications.length})`, Icon: ClipboardList },
-    { key: 'members', label: `Members (${members.length})`, Icon: UserCheck },
-    { key: 'articles', label: `Articles (${articles.length})`, Icon: BookOpen },
-    { key: 'events', label: 'Events', Icon: Calendar },
-    { key: 'gallery', label: 'Gallery', Icon: ImageIcon },
-    { key: 'notices', label: 'Notices', Icon: Bell },
-    { key: 'team', label: 'Team', Icon: Users },
-    { key: 'achievements', label: 'Achievements', Icon: Award },
-    { key: 'messages', label: `Messages (${messages.length})`, Icon: Mail },
-    { key: 'settings', label: 'Website CMS', Icon: Settings },
-    { key: 'roles', label: 'Admin Accounts', Icon: ShieldCheck },
+  const deptNames = Array.from(
+    new Set([
+      ...liveDepartments.map((d) => d.nameEn.replace(' Department', '').trim()).filter(Boolean),
+      ...(memberDraft.department ? [memberDraft.department] : []),
+    ])
+  );
+
+  const navGroups: {
+    heading: string;
+    items: { key: AdminTab; label: string; Icon: React.ElementType }[];
+  }[] = [
+    {
+      heading: 'Dashboard',
+      items: [{ key: 'overview', label: 'Overview', Icon: LayoutDashboard }],
+    },
+    {
+      heading: 'Website Pages',
+      items: [
+        { key: 'home', label: 'Home Page', Icon: Home },
+        { key: 'about', label: 'About Us', Icon: Info },
+        { key: 'departments', label: `Departments (${departments.length})`, Icon: Layers },
+        { key: 'settings', label: 'Settings & Contact', Icon: Settings },
+      ],
+    },
+    {
+      heading: 'Content & Media',
+      items: [
+        { key: 'articles', label: `Articles (${articles.length})`, Icon: BookOpen },
+        { key: 'events', label: `Events (${events.length})`, Icon: Calendar },
+        { key: 'galleryAlbums', label: `Gallery Albums (${galleryAlbums.length})`, Icon: Images },
+        { key: 'gallery', label: `Single Photos (${gallery.length})`, Icon: ImageIcon },
+        { key: 'notices', label: 'Notices', Icon: Bell },
+        { key: 'team', label: 'Team', Icon: Users },
+        { key: 'achievements', label: 'Achievements', Icon: Award },
+      ],
+    },
+    {
+      heading: 'Admissions & Access',
+      items: [
+        { key: 'applications', label: `Applications (${applications.length})`, Icon: ClipboardList },
+        { key: 'members', label: `Members (${members.length})`, Icon: UserCheck },
+        { key: 'messages', label: `Messages (${messages.length})`, Icon: Mail },
+        { key: 'roles', label: 'Admin Accounts', Icon: ShieldCheck },
+      ],
+    },
   ];
+
+  const handleImportDefaultDepartments = async () => {
+    if (
+      !window.confirm(
+        'Import the 6 standard Avilash departments into Firestore so you can edit, reorder, or delete them?'
+      )
+    ) {
+      return;
+    }
+    setLoading(true);
+    try {
+      await seedDepartmentsToFirestore();
+      await refreshAdminData();
+      showFeedback('Imported the 6 default Avilash departments into Firestore.');
+    } catch (err) {
+      showFeedback(formatErrorForUser(err), true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* Sidebar */}
-        <aside className="w-full lg:w-60 shrink-0 bg-[#3D1425] text-[#F8F3E9] border border-[#C6A15B]/45 rounded-sm p-4 space-y-4">
+        <aside className="w-full lg:w-64 shrink-0 bg-[#3D1425] text-[#F8F3E9] border border-[#C6A15B]/45 rounded-sm p-4 space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#C6A15B]/25">
             <AvilashCircularLogo
               sizeClass="w-10 h-10"
@@ -504,21 +594,28 @@ export function AdminPage() {
             </div>
           </div>
 
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
-            {navItems.map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
-                  tab === key
-                    ? 'bg-[#C6A15B] text-[#260B15]'
-                    : 'text-[#F3EAD7]/85 hover:bg-[#641E32]'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{label}</span>
-              </button>
+          <nav className="flex lg:flex-col gap-3 overflow-x-auto pb-1 lg:pb-0">
+            {navGroups.map((group) => (
+              <div key={group.heading} className="flex lg:flex-col gap-1 shrink-0">
+                <p className="hidden lg:block px-3 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E7CD91]/70">
+                  {group.heading}
+                </p>
+                {group.items.map(({ key, label, Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTab(key)}
+                    className={`flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                      tab === key
+                        ? 'bg-[#C6A15B] text-[#260B15]'
+                        : 'text-[#F3EAD7]/85 hover:bg-[#641E32]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
             ))}
           </nav>
 
@@ -599,24 +696,38 @@ export function AdminPage() {
                   <div className="flex flex-wrap gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => setTab('applications')}
+                      onClick={() => setTab('home')}
                       className="px-3.5 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] rounded-md cursor-pointer"
                     >
-                      Review Applications
+                      Edit Home Page
                     </button>
                     <button
                       type="button"
-                      onClick={() => setTab('articles')}
+                      onClick={() => setTab('about')}
                       className="px-3.5 py-2 text-xs font-medium bg-[#F3EAD7] border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
                     >
-                      Manage Articles
+                      Edit About Us
                     </button>
                     <button
                       type="button"
-                      onClick={() => setTab('settings')}
+                      onClick={() => setTab('departments')}
                       className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
                     >
-                      Edit Live Website Copy
+                      Manage Departments
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('galleryAlbums')}
+                      className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
+                    >
+                      Upload Gallery Photos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('applications')}
+                      className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
+                    >
+                      Review Applications
                     </button>
                   </div>
                 </div>
@@ -624,14 +735,122 @@ export function AdminPage() {
                   <h2 className="font-serif-display text-sm font-semibold text-[#3D1425] mb-1">
                     Content Summary
                   </h2>
+                  <p>Departments: {departments.length} in database ({liveDepartments.length} active on site)</p>
                   <p>Articles: {articles.length} ({articles.filter((a) => a.published).length} published)</p>
-                  <p>Gallery Items: {gallery.length}</p>
+                  <p>Gallery Albums: {galleryAlbums.length} · Legacy Photos: {gallery.length}</p>
                   <p>Notices Published: {notices.filter((n) => n.published).length}</p>
                   <p>Team Profiles: {team.length}</p>
                   <p>Contact Messages: {messages.length}</p>
                 </div>
               </div>
             </div>
+          ) : null}
+
+          {/* HOME PAGE CMS */}
+          {tab === 'home' ? (
+            <AdminHomeAboutTab
+              mode="home"
+              siteContent={siteContent}
+              uid={user.uid}
+              onPublished={refreshPublicData}
+              onFeedback={showFeedback}
+            />
+          ) : null}
+
+          {/* ABOUT PAGE CMS */}
+          {tab === 'about' ? (
+            <AdminHomeAboutTab
+              mode="about"
+              siteContent={siteContent}
+              uid={user.uid}
+              onPublished={refreshPublicData}
+              onFeedback={showFeedback}
+            />
+          ) : null}
+
+          {/* DEPARTMENTS CRUD */}
+          {tab === 'departments' ? (
+            <AdminContentCrudTab
+              title="Departments Management"
+              entitySingular="Department"
+              collectionName="departments"
+              storageFolder="departments"
+              items={departments as unknown as ({ id: string } & Record<string, unknown>)[]}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
+              headerActions={
+                <button
+                  type="button"
+                  onClick={handleImportDefaultDepartments}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#E7D8BA] rounded-md cursor-pointer"
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  Import Default 6 Departments
+                </button>
+              }
+              defaults={{
+                slug: '',
+                nameEn: '',
+                nameBn: '',
+                shortDescEn: '',
+                shortDescBn: '',
+                fullDescEn: '',
+                fullDescBn: '',
+                activitiesEn: [],
+                activitiesBn: [],
+                skillsEn: [],
+                skillsBn: [],
+                imageUrl: CULTURAL_IMAGES.theatre,
+                orderIndex: departments.length + 1,
+                isSample: false,
+                published: true,
+              }}
+              fields={[
+                { key: 'nameEn', label: 'Department Name (English)', type: 'text', required: true, maxLength: 140 },
+                { key: 'nameBn', label: 'Department Name (বাংলা)', type: 'text', required: true, maxLength: 160 },
+                {
+                  key: 'slug',
+                  label: 'URL Slug (e.g., theatre, music)',
+                  type: 'text',
+                  required: true,
+                  maxLength: 80,
+                  helperText: 'Short lowercase identifier without spaces.',
+                },
+                { key: 'shortDescEn', label: 'Short Summary (English)', type: 'textarea', rows: 2, required: true, maxLength: 400 },
+                { key: 'shortDescBn', label: 'Short Summary (বাংলা)', type: 'textarea', rows: 2, required: true, maxLength: 400 },
+                { key: 'fullDescEn', label: 'Full Description (English)', type: 'textarea', rows: 5, required: true, maxLength: 3000 },
+                { key: 'fullDescBn', label: 'Full Description (বাংলা)', type: 'textarea', rows: 5, required: true, maxLength: 3000 },
+                {
+                  key: 'activitiesEn',
+                  label: 'Activities (English — one per line)',
+                  type: 'stringList',
+                  rows: 4,
+                  helperText: 'Press Enter between each activity.',
+                },
+                {
+                  key: 'activitiesBn',
+                  label: 'Activities (বাংলা — প্রতি লাইনে একটি)',
+                  type: 'stringList',
+                  rows: 4,
+                },
+                {
+                  key: 'skillsEn',
+                  label: 'Skills Learned (English — one per line)',
+                  type: 'stringList',
+                  rows: 3,
+                },
+                {
+                  key: 'skillsBn',
+                  label: 'Skills Learned (বাংলা — প্রতি লাইনে একটি)',
+                  type: 'stringList',
+                  rows: 3,
+                },
+                { key: 'imageUrl', label: 'Department Cover Image', type: 'image', folder: 'departments' },
+                { key: 'orderIndex', label: 'Display Order', type: 'number' },
+                { key: 'isSample', label: 'Mark as Sample Entry', type: 'checkbox' },
+                { key: 'published', label: 'Published (visible on public site)', type: 'checkbox' },
+              ]}
+            />
           ) : null}
 
           {/* APPLICATIONS */}
@@ -742,6 +961,7 @@ export function AdminPage() {
               title="Articles Management"
               entitySingular="Article"
               collectionName="articles"
+              storageFolder="articles"
               items={articles as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -760,6 +980,7 @@ export function AdminPage() {
                 contentEn: '',
                 contentBn: '',
                 imageUrl: CULTURAL_IMAGES.hero,
+                images: [],
                 isSample: false,
                 published: true,
               }}
@@ -786,7 +1007,14 @@ export function AdminPage() {
                 { key: 'summaryBn', label: 'Short Summary (বাংলা)', type: 'textarea', rows: 3, maxLength: 600 },
                 { key: 'contentEn', label: 'Full Content (English)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
                 { key: 'contentBn', label: 'Full Content (বাংলা)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
-                { key: 'imageUrl', label: 'Featured Image URL', type: 'image' },
+                { key: 'imageUrl', label: 'Cover Image', type: 'image', folder: 'articles' },
+                {
+                  key: 'images',
+                  label: 'Additional Article Images (Upload Multiple)',
+                  type: 'multiImage',
+                  folder: 'articles',
+                  helperText: 'Upload multiple JPG, PNG, or WEBP photos directly and reorder or add captions.',
+                },
                 { key: 'isSample', label: 'Mark as Sample Article', type: 'checkbox' },
                 { key: 'published', label: 'Published (visible on public Articles page)', type: 'checkbox' },
               ]}
@@ -799,6 +1027,7 @@ export function AdminPage() {
               title="Events Management"
               entitySingular="Event"
               collectionName="events"
+              storageFolder="events"
               items={events as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -837,22 +1066,54 @@ export function AdminPage() {
                 { key: 'venue', label: 'Venue', type: 'text', maxLength: 160 },
                 { key: 'descriptionEn', label: 'Description (English)', type: 'textarea', required: true, maxLength: 2000 },
                 { key: 'descriptionBn', label: 'Description (বাংলা)', type: 'textarea', required: true, maxLength: 2000 },
-                { key: 'imageUrl', label: 'Cover Image URL', type: 'image' },
+                { key: 'imageUrl', label: 'Cover Image', type: 'image', folder: 'events' },
                 { key: 'isSample', label: 'Mark as Sample Entry', type: 'checkbox' },
                 { key: 'published', label: 'Published (visible publicly)', type: 'checkbox' },
               ]}
             />
           ) : null}
 
-          {/* GALLERY */}
+          {/* GALLERY ALBUMS (MULTI-PHOTO UPLOAD) */}
+          {tab === 'galleryAlbums' ? (
+            <div className="space-y-4">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setTab('gallery')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#FCF9F2] text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#F3EAD7] rounded-md cursor-pointer"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Manage Legacy Single Photos ({gallery.length})
+                </button>
+              </div>
+              <AdminGalleryAlbumsTab
+                albums={galleryAlbums}
+                onRefresh={refreshAdminData}
+                onFeedback={showFeedback}
+              />
+            </div>
+          ) : null}
+
+          {/* LEGACY SINGLE GALLERY ITEMS */}
           {tab === 'gallery' ? (
             <AdminContentCrudTab
-              title="Gallery Management"
+              title="Single Gallery Items (Legacy)"
               entitySingular="Gallery Item"
               collectionName="gallery"
+              storageFolder="gallery"
               items={gallery as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
+              headerActions={
+                <button
+                  type="button"
+                  onClick={() => setTab('galleryAlbums')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#E7D8BA] rounded-md cursor-pointer"
+                >
+                  <Images className="w-3.5 h-3.5" />
+                  Switch to Photo Albums (Multi-Upload)
+                </button>
+              }
               defaults={{
                 titleEn: '',
                 titleBn: '',
@@ -881,7 +1142,7 @@ export function AdminPage() {
                   ],
                 },
                 { key: 'mediaType', label: 'Media Type', type: 'select', options: ['image', 'video'] },
-                { key: 'mediaUrl', label: 'Image or Video Embed URL', type: 'image', required: true },
+                { key: 'mediaUrl', label: 'Gallery Photo', type: 'image', required: true, folder: 'gallery' },
                 { key: 'captionEn', label: 'Caption (English)', type: 'textarea', maxLength: 600 },
                 { key: 'captionBn', label: 'Caption (বাংলা)', type: 'textarea', maxLength: 600 },
                 { key: 'isSample', label: 'Mark as Demo Image', type: 'checkbox' },
@@ -896,6 +1157,7 @@ export function AdminPage() {
               title="Notice Board Management"
               entitySingular="Notice"
               collectionName="notices"
+              storageFolder="notices"
               items={notices as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -923,7 +1185,13 @@ export function AdminPage() {
                 { key: 'dateLabel', label: 'Publication Date', type: 'text', required: true, maxLength: 60 },
                 { key: 'bodyEn', label: 'Details (English)', type: 'textarea', required: true, maxLength: 3000 },
                 { key: 'bodyBn', label: 'Details (বাংলা)', type: 'textarea', required: true, maxLength: 3000 },
-                { key: 'attachmentUrl', label: 'Attachment URL (optional)', type: 'text', maxLength: 500 },
+                {
+                  key: 'attachmentUrl',
+                  label: 'Notice Attachment (Image or PDF, optional)',
+                  type: 'file',
+                  folder: 'notices',
+                  helperText: 'Supports JPG, PNG, WEBP (max 5 MB) or PDF (max 10 MB).',
+                },
                 { key: 'attachmentLabel', label: 'Attachment Label (optional)', type: 'text', maxLength: 120 },
                 { key: 'pinned', label: 'Pin notice to top', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
@@ -937,6 +1205,7 @@ export function AdminPage() {
               title="Team & Advisors Management"
               entitySingular="Team Member"
               collectionName="team"
+              storageFolder="team"
               items={team as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -968,7 +1237,7 @@ export function AdminPage() {
                 { key: 'department', label: 'Department', type: 'text', maxLength: 100 },
                 { key: 'bioEn', label: 'Short Bio (English)', type: 'textarea', maxLength: 800 },
                 { key: 'bioBn', label: 'Short Bio (বাংলা)', type: 'textarea', maxLength: 800 },
-                { key: 'photoUrl', label: 'Profile Photo URL', type: 'image' },
+                { key: 'photoUrl', label: 'Profile Photo', type: 'image', folder: 'team' },
                 { key: 'orderIndex', label: 'Display Order', type: 'number' },
                 { key: 'isPlaceholder', label: 'Mark as Placeholder', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
@@ -982,6 +1251,7 @@ export function AdminPage() {
               title="Achievements Management"
               entitySingular="Achievement"
               collectionName="achievements"
+              storageFolder="achievements"
               items={achievements as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1008,7 +1278,7 @@ export function AdminPage() {
                 { key: 'dateLabel', label: 'Date / Year', type: 'text', required: true, maxLength: 60 },
                 { key: 'descriptionEn', label: 'Description (English)', type: 'textarea', required: true, maxLength: 1500 },
                 { key: 'descriptionBn', label: 'Description (বাংলা)', type: 'textarea', required: true, maxLength: 1500 },
-                { key: 'imageUrl', label: 'Certificate / Photo URL', type: 'image' },
+                { key: 'imageUrl', label: 'Certificate / Photo', type: 'image', folder: 'achievements' },
                 { key: 'isSample', label: 'Mark as Sample', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
               ]}
@@ -1306,7 +1576,7 @@ export function AdminPage() {
                 onChange={(e) => setMemberDraft((p) => ({ ...p, department: e.target.value }))}
                 className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
               >
-                {DEPT_NAMES.map((d) => (
+                {deptNames.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>

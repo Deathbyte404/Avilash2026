@@ -182,4 +182,42 @@ test('normalizeAdminIdToEmail and formatErrorForUser support credential login', 
     formatErrorForUser({ code: 'auth/operation-not-allowed' }),
     /not yet enabled in Firebase Authentication/
   );
+  assert.match(
+    formatErrorForUser({ code: 'storage/bucket-not-found' }),
+    /Firebase Storage is not initialized yet/
+  );
+  assert.match(
+    formatErrorForUser({ code: 'storage/unauthorized' }),
+    /Upload permission denied/
+  );
 });
+
+import {
+  sanitizeStorageFilename,
+  validateUploadFile,
+  parseLinesList,
+  formatLinesList,
+  sanitizeInternalRoute,
+} from './validation';
+
+test('upload file validator and filename sanitizer enforce safe media constraints', () => {
+  assert.equal(sanitizeStorageFilename('My Stage Photo (1).JPG'), 'my-stage-photo-1.jpg');
+  assert.equal(sanitizeStorageFilename('..//weird name!!.png'), 'weird-name.png');
+
+  assert.equal(validateUploadFile({ name: 'a.jpg', type: 'image/jpeg', size: 1024 }).valid, true);
+  assert.equal(validateUploadFile({ name: 'b.png', type: 'image/png', size: 2048 }).valid, true);
+  assert.equal(validateUploadFile({ name: 'c.webp', type: 'image/webp', size: 2048 }).valid, true);
+  assert.equal(validateUploadFile({ name: 'd.exe', type: 'application/octet-stream', size: 512 }).valid, false);
+  assert.equal(validateUploadFile({ name: 'e.pdf', type: 'application/pdf', size: 512 }, false).valid, false);
+  assert.equal(validateUploadFile({ name: 'e.pdf', type: 'application/pdf', size: 512 }, true).valid, true);
+  assert.equal(validateUploadFile({ name: 'huge.jpg', type: 'image/jpeg', size: 6 * 1024 * 1024 }).valid, false);
+  assert.equal(validateUploadFile({ name: 'empty.jpg', type: 'image/jpeg', size: 0 }).valid, false);
+});
+
+test('line-list and internal route helpers normalize admin form values', () => {
+  assert.deepEqual(parseLinesList('One\n  Two \n\nThree'), ['One', 'Two', 'Three']);
+  assert.equal(formatLinesList(['A', 'B']), 'A\nB');
+  assert.equal(sanitizeInternalRoute('/articles', '/join'), '/articles');
+  assert.equal(sanitizeInternalRoute('https://evil.example', '/join'), '/join');
+});
+

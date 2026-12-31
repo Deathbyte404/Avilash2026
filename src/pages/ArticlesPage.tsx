@@ -177,6 +177,32 @@ export function ArticlesPage() {
               <div className="text-sm sm:text-base text-[#202020] leading-8 whitespace-pre-line">
                 {lang === 'bn' ? activeArticle.contentBn : activeArticle.contentEn}
               </div>
+              {Array.isArray(activeArticle.images) && activeArticle.images.length > 0 ? (
+                <div className="pt-4 border-t border-[#7B1E13]/15 space-y-3">
+                  <h3 className="text-sm font-serif-display font-semibold text-[#3D1425]">
+                    {lang === 'bn' ? 'সম্পর্কিত আলোকচিত্র' : 'Article Gallery'}
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {activeArticle.images.map((img, i) => (
+                      <figure
+                        key={`${img.url}-${i}`}
+                        className="border border-[#7B1E13]/20 rounded-sm overflow-hidden bg-[#F8F3E9]"
+                      >
+                        <SafeImage
+                          src={img.url}
+                          alt={img.caption || `${activeArticle.titleEn} photo ${i + 1}`}
+                          className="w-full aspect-[4/3] object-cover"
+                        />
+                        {img.caption ? (
+                          <figcaption className="px-3 py-2 text-xs text-[#4A3B35]">
+                            {img.caption}
+                          </figcaption>
+                        ) : null}
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}

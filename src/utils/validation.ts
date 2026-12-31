@@ -291,6 +291,19 @@ export function formatErrorForUser(error: unknown): string {
   if (combined.includes('auth/weak-password')) {
     return 'Password must be at least 6 characters long.';
   }
+  if (
+    combined.includes('storage/bucket-not-found') ||
+    combined.includes('storage/project-not-found') ||
+    combined.includes('storage/object-not-found')
+  ) {
+    return 'Firebase Storage is not initialized yet for this project. Open Firebase Console → Build → Storage, click Get Started, and publish storage.rules.';
+  }
+  if (combined.includes('storage/unauthorized') || combined.includes('storage/unauthenticated')) {
+    return 'Upload permission denied. Sign in as an authorized Owner/Admin and ensure storage.rules is published in Firebase Console.';
+  }
+  if (combined.includes('storage/retry-limit-exceeded') || combined.includes('storage/canceled')) {
+    return 'Upload interrupted or timed out. Please check your internet connection and retry.';
+  }
   if (combined.includes('permission-denied') || combined.includes('Missing or insufficient permissions')) {
     return 'You do not have permission to perform this action. Please sign in with an authorized admin account.';
   }
@@ -299,3 +312,110 @@ export function formatErrorForUser(error: unknown): string {
   }
   return 'Something went wrong while processing your request. Please check your entries and try again.';
 }
+
+export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const ALLOWED_NOTICE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_ATTACHMENT_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export function sanitizeStorageFilename(rawName: string): string {
+  const trimmed = (rawName || 'upload').trim();
+  const lastDot = trimmed.lastIndexOf('.');
+  const base = lastDot > 0 ? trimmed.slice(0, lastDot) : trimmed;
+  const ext = lastDot > 0 ? trimmed.slice(lastDot + 1).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) : '';
+  const safeBase =
+    base
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'file';
+  return ext ? `${safeBase}.${ext}` : safeBase;
+}
+
+export function validateUploadFile(
+  file: { name: string; type: string; size: number },
+  allowPdf = false
+): { valid: boolean; error?: string } {
+  if (!file || file.size <= 0) {
+    return { valid: false, error: 'Selected file appears to be empty.' };
+  }
+  const mime = (file.type || '').toLowerCase();
+  const lowerName = (file.name || '').toLowerCase();
+  const extOk =
+    lowerName.endsWith('.jpg') ||
+    lowerName.endsWith('.jpeg') ||
+    lowerName.endsWith('.png') ||
+    lowerName.endsWith('.webp') ||
+    (allowPdf && lowerName.endsWith('.pdf'));
+
+  const allowedMimes: readonly string[] = allowPdf
+    ? ALLOWED_NOTICE_MIME_TYPES
+    : ALLOWED_IMAGE_MIME_TYPES;
+
+  if (!allowedMimes.includes(mime) && !extOk) {
+    return {
+      valid: false,
+      error: allowPdf
+        ? 'Unsupported file format. Upload JPG, PNG, WEBP, or PDF.'
+        : 'Unsupported image format. Upload JPG, PNG, or WEBP.',
+    };
+  }
+
+  const maxBytes = allowPdf ? MAX_ATTACHMENT_UPLOAD_BYTES : MAX_IMAGE_UPLOAD_BYTES;
+  if (file.size > maxBytes) {
+    return {
+      valid: false,
+      error: `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is ${Math.round(
+        maxBytes / (1024 * 1024)
+      )} MB.`,
+    };
+  }
+  return { valid: true };
+}
+
+export function parseLinesList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw
+      .map((s) => String(s).trim())
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+  return String(raw ?? '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+}
+
+export function formatLinesList(value: unknown): string {
+  if (Array.isArray(value)) return value.map((v) => String(v)).join('\n');
+  return String(value ?? '');
+}
+
+export const EDITABLE_LINK_ROUTES = [
+  { label: 'Join Us (/join)', value: '/join' },
+  { label: 'About Us (/about)', value: '/about' },
+  { label: 'Departments (/departments)', value: '/departments' },
+  { label: 'Activities (/activities)', value: '/activities' },
+  { label: 'Events (/events)', value: '/events' },
+  { label: 'Articles (/articles)', value: '/articles' },
+  { label: 'Gallery (/gallery)', value: '/gallery' },
+  { label: 'Team (/team)', value: '/team' },
+  { label: 'Achievements (/achievements)', value: '/achievements' },
+  { label: 'Notices (/notices)', value: '/notices' },
+  { label: 'Rulebook (/rulebook)', value: '/rulebook' },
+  { label: 'Contact (/contact)', value: '/contact' },
+] as const;
+
+export function sanitizeInternalRoute(route: string | undefined, fallback: string): string {
+  const allowed = EDITABLE_LINK_ROUTES.map((r) => r.value) as readonly string[];
+  if (route && allowed.includes(route)) return route;
+  return fallback;
+}
+

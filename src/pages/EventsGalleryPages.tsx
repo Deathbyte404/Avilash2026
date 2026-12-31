@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, ChevronLeft, ChevronRight, MapPin, Play, X } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Images, MapPin, Play, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
-import type { EventCategory, GalleryCategory, GalleryItem } from '../types';
+import type { EventCategory, GalleryCategory } from '../types';
 
 const EVENT_CATEGORIES: ('All' | EventCategory)[] = [
   'All',
@@ -25,6 +25,18 @@ const GALLERY_CATEGORIES: ('All' | GalleryCategory)[] = [
   'Team Moments',
   'Achievements',
 ];
+
+interface LightboxEntry {
+  id: string;
+  mediaType: 'image' | 'video';
+  url: string;
+  titleEn: string;
+  titleBn: string;
+  captionEn: string;
+  captionBn: string;
+  category: string;
+  isSample?: boolean;
+}
 
 export function EventsPage() {
   const { lang, events } = useApp();
@@ -150,25 +162,91 @@ export function EventsPage() {
 }
 
 export function GalleryPage() {
-  const { lang, gallery } = useApp();
+  const { lang, galleryAlbums, gallery } = useApp();
   const [category, setCategory] = useState<'All' | GalleryCategory>('All');
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const filtered = gallery.filter((item) => category === 'All' || item.category === category);
+  const visibleAlbums = useMemo(
+    () =>
+      galleryAlbums.filter((alb) => {
+        if (category !== 'All' && alb.category !== category) return false;
+        if (selectedAlbumId !== 'all' && alb.id !== selectedAlbumId) return false;
+        return true;
+      }),
+    [galleryAlbums, category, selectedAlbumId]
+  );
 
-  const currentItem: GalleryItem | null =
-    lightboxIndex !== null ? filtered[lightboxIndex] ?? null : null;
+  const filteredLegacy = useMemo(() => {
+    if (selectedAlbumId !== 'all') return [];
+    return gallery.filter((item) => category === 'All' || item.category === category);
+  }, [gallery, category, selectedAlbumId]);
+
+  const lightboxEntries = useMemo<LightboxEntry[]>(() => {
+    const entries: LightboxEntry[] = [];
+    visibleAlbums.forEach((alb) => {
+      (alb.photos || []).forEach((photo, idx) => {
+        entries.push({
+          id: `${alb.id}-${photo.id || idx}`,
+          mediaType: 'image',
+          url: photo.url,
+          titleEn: alb.titleEn,
+          titleBn: alb.titleBn,
+          captionEn: photo.captionEn || alb.descriptionEn || '',
+          captionBn: photo.captionBn || alb.descriptionBn || '',
+          category: alb.category,
+          isSample: alb.isSample,
+        });
+      });
+    });
+    filteredLegacy.forEach((item) => {
+      entries.push({
+        id: `legacy-${item.id}`,
+        mediaType: item.mediaType,
+        url: item.mediaUrl,
+        titleEn: item.titleEn,
+        titleBn: item.titleBn,
+        captionEn: item.captionEn || '',
+        captionBn: item.captionBn || '',
+        category: item.category,
+        isSample: item.isSample,
+      });
+    });
+    return entries;
+  }, [visibleAlbums, filteredLegacy]);
+
+  const albumPhotoOffset = useMemo(() => {
+    const map = new Map<string, number>();
+    let offset = 0;
+    visibleAlbums.forEach((alb) => {
+      map.set(alb.id, offset);
+      offset += (alb.photos || []).length;
+    });
+    return map;
+  }, [visibleAlbums]);
+
+  const legacyBaseOffset = useMemo(
+    () => visibleAlbums.reduce((sum, alb) => sum + (alb.photos || []).length, 0),
+    [visibleAlbums]
+  );
+
+  const currentItem: LightboxEntry | null =
+    lightboxIndex !== null ? lightboxEntries[lightboxIndex] ?? null : null;
 
   useEffect(() => {
-    if (lightboxIndex === null) return;
+    if (lightboxIndex === null || lightboxEntries.length === 0) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxIndex(null);
       if (e.key === 'ArrowRight') {
-        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % filtered.length));
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev + 1) % lightboxEntries.length
+        );
       }
       if (e.key === 'ArrowLeft') {
         setLightboxIndex((prev) =>
-          prev === null ? null : (prev - 1 + filtered.length) % filtered.length
+          prev === null
+            ? null
+            : (prev - 1 + lightboxEntries.length) % lightboxEntries.length
         );
       }
     };
@@ -179,7 +257,9 @@ export function GalleryPage() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [lightboxIndex, filtered.length]);
+  }, [lightboxIndex, lightboxEntries.length]);
+
+  const hasAnyContent = visibleAlbums.length > 0 || filteredLegacy.length > 0;
 
   return (
     <div className="relative z-10">
@@ -188,76 +268,206 @@ export function GalleryPage() {
         title={lang === 'bn' ? 'আলোকচিত্র ও ভিডিও গ্যালারি' : 'Photo & Video Archive'}
         subtitle={
           lang === 'bn'
-            ? 'বর্তমান চিত্রগুলো ডেমো প্রদর্শনের জন্য। অ্যাডমিন প্যানেল থেকে ক্লাবের প্রকৃত ছবি ও ভিডিও যুক্ত করুন।'
-            : 'Demonstration visuals are clearly labeled until verified Avilash event photographs are uploaded via the Admin Panel.'
+            ? 'বর্তমান চিত্রগুলো ডেমো প্রদর্শনের জন্য। অ্যাডমিন প্যানেল থেকে অ্যালবাম তৈরি করে একাধিক ছবি আপলোড করুন।'
+            : 'Demonstration visuals are clearly labeled until verified Avilash event albums and photographs are uploaded via the Admin Panel.'
         }
       />
 
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-14 space-y-8">
-        <div className="flex flex-wrap justify-center gap-2">
-          {GALLERY_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setCategory(cat);
-                setLightboxIndex(null);
-              }}
-              className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md border transition-colors cursor-pointer ${
-                category === cat
-                  ? 'bg-[#641E32] text-[#F8F3E9] border-[#641E32]'
-                  : 'bg-[#FCF9F2] text-[#3D1425] border-[#7B1E13]/25 hover:border-[#641E32]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-14 space-y-10">
+        {/* Filters */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap justify-center gap-2">
+            {GALLERY_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setCategory(cat);
+                  setSelectedAlbumId('all');
+                  setLightboxIndex(null);
+                }}
+                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md border transition-colors cursor-pointer ${
+                  category === cat
+                    ? 'bg-[#641E32] text-[#F8F3E9] border-[#641E32]'
+                    : 'bg-[#FCF9F2] text-[#3D1425] border-[#7B1E13]/25 hover:border-[#641E32]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {galleryAlbums.length > 1 ? (
+            <div className="flex flex-wrap justify-center items-center gap-2">
+              <span className="text-xs font-semibold text-[#7B1E13] inline-flex items-center gap-1 mr-1">
+                <Images className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'অ্যালবাম:' : 'Albums:'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAlbumId('all');
+                  setLightboxIndex(null);
+                }}
+                className={`px-3 py-1 text-xs rounded border cursor-pointer ${
+                  selectedAlbumId === 'all'
+                    ? 'bg-[#3D1425] text-[#F8F3E9] border-[#3D1425]'
+                    : 'bg-[#F3EAD7] text-[#3D1425] border-[#7B1E13]/20 hover:border-[#641E32]'
+                }`}
+              >
+                {lang === 'bn' ? 'সব অ্যালবাম' : 'All Albums'}
+              </button>
+              {galleryAlbums
+                .filter((a) => category === 'All' || a.category === category)
+                .map((alb) => (
+                  <button
+                    key={alb.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAlbumId(alb.id);
+                      setLightboxIndex(null);
+                    }}
+                    className={`px-3 py-1 text-xs rounded border cursor-pointer ${
+                      selectedAlbumId === alb.id
+                        ? 'bg-[#3D1425] text-[#F8F3E9] border-[#3D1425]'
+                        : 'bg-[#F3EAD7] text-[#3D1425] border-[#7B1E13]/20 hover:border-[#641E32]'
+                    }`}
+                  >
+                    {lang === 'bn' ? alb.titleBn : alb.titleEn} ({alb.photos?.length || 0})
+                  </button>
+                ))}
+            </div>
+          ) : null}
         </div>
 
-        {filtered.length === 0 ? (
+        {!hasAnyContent ? (
           <p className="text-center text-sm text-[#5A4A42] py-12 bg-[#FCF9F2] border border-[#7B1E13]/20 rounded-sm">
             {lang === 'bn' ? 'এই বিভাগে কোনো ছবি বা ভিডিও নেই।' : 'No media items in this category yet.'}
           </p>
         ) : (
-          <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
-            {filtered.map((item, idx) => (
-              <figure
-                key={item.id}
-                className="break-inside-avoid bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(idx)}
-                  className="w-full text-left block group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B]"
-                  aria-label={`Open ${item.titleEn} in fullscreen`}
+          <div className="space-y-12">
+            {/* Multi-Photo Gallery Albums */}
+            {visibleAlbums.map((alb) => {
+              const offset = albumPhotoOffset.get(alb.id) ?? 0;
+              const photos = alb.photos || [];
+              return (
+                <section
+                  key={alb.id}
+                  className="bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden"
                 >
-                  <div className="relative bg-[#3D1425] overflow-hidden">
-                    {item.mediaType === 'video' ? (
-                      <div className="aspect-video flex flex-col items-center justify-center bg-[#2A0E19] text-[#F8F3E9] p-6">
-                        <Play className="w-10 h-10 text-[#C6A15B] mb-2" />
-                        <span className="text-xs text-[#F3EAD7]">Video Entry</span>
-                      </div>
-                    ) : (
-                      <SafeImage
-                        src={item.mediaUrl}
-                        alt={item.titleEn}
-                        className="w-full h-auto object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                        fallbackTitle={item.titleEn}
-                      />
-                    )}
+                  <div className="p-6 border-b border-[#7B1E13]/15 flex flex-col sm:flex-row sm:items-end justify-between gap-3 bg-[#F8F3E9]/70">
+                    <div>
+                      <p className="text-xs font-medium text-[#7B1E13] mb-1">
+                        {alb.category}
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        {photos.length} {photos.length === 1 ? 'Photo' : 'Photos'}
+                        {alb.isSample ? ' · Demo Album' : ''}
+                      </p>
+                      <h2 className="text-2xl font-serif-display font-semibold text-[#3D1425]">
+                        {lang === 'bn' ? alb.titleBn : alb.titleEn}
+                      </h2>
+                      {(lang === 'bn' ? alb.descriptionBn : alb.descriptionEn) ? (
+                        <p className="text-sm text-[#5A4A42] mt-1.5 max-w-2xl">
+                          {lang === 'bn' ? alb.descriptionBn : alb.descriptionEn}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
-                  <figcaption className="p-4">
-                    <p className="text-[11px] text-[#7B1E13] mb-1">
-                      {item.category}
-                      {item.isSample ? ' · Demo Image' : ''}
+
+                  {photos.length === 0 ? (
+                    <p className="p-8 text-center text-sm text-[#5A4A42]">
+                      {lang === 'bn'
+                        ? 'এই অ্যালবামে এখনো কোনো ছবি যোগ করা হয়নি।'
+                        : 'No photos have been uploaded to this album yet.'}
                     </p>
-                    <p className="text-sm font-serif-display font-semibold text-[#202020]">
-                      {lang === 'bn' ? item.titleBn : item.titleEn}
-                    </p>
-                  </figcaption>
-                </button>
-              </figure>
-            ))}
+                  ) : (
+                    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {photos.map((photo, pIdx) => {
+                        const caption = lang === 'bn' ? photo.captionBn : photo.captionEn;
+                        return (
+                          <figure
+                            key={photo.id || pIdx}
+                            className="bg-white border border-[#7B1E13]/20 rounded-sm overflow-hidden flex flex-col"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setLightboxIndex(offset + pIdx)}
+                              className="w-full text-left block group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B]"
+                              aria-label={`Open photo ${pIdx + 1} from ${alb.titleEn}`}
+                            >
+                              <div className="aspect-[4/3] bg-[#3D1425] overflow-hidden">
+                                <SafeImage
+                                  src={photo.url}
+                                  alt={caption || alb.titleEn}
+                                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                                  fallbackTitle={alb.titleEn}
+                                />
+                              </div>
+                              {caption ? (
+                                <figcaption className="p-3 text-xs text-[#4A3B35] leading-relaxed">
+                                  {caption}
+                                </figcaption>
+                              ) : null}
+                            </button>
+                          </figure>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+
+            {/* Legacy Single Gallery Items */}
+            {filteredLegacy.length > 0 ? (
+              <section className="space-y-4">
+                {visibleAlbums.length > 0 ? (
+                  <h2 className="text-xl font-serif-display font-semibold text-[#3D1425] border-b border-[#7B1E13]/20 pb-2">
+                    {lang === 'bn' ? 'অন্যান্য ছবি ও ভিডিও' : 'More Photos & Videos'}
+                  </h2>
+                ) : null}
+                <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
+                  {filteredLegacy.map((item, idx) => (
+                    <figure
+                      key={item.id}
+                      className="break-inside-avoid bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setLightboxIndex(legacyBaseOffset + idx)}
+                        className="w-full text-left block group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B]"
+                        aria-label={`Open ${item.titleEn} in fullscreen`}
+                      >
+                        <div className="relative bg-[#3D1425] overflow-hidden">
+                          {item.mediaType === 'video' ? (
+                            <div className="aspect-video flex flex-col items-center justify-center bg-[#2A0E19] text-[#F8F3E9] p-6">
+                              <Play className="w-10 h-10 text-[#C6A15B] mb-2" />
+                              <span className="text-xs text-[#F3EAD7]">Video Entry</span>
+                            </div>
+                          ) : (
+                            <SafeImage
+                              src={item.mediaUrl}
+                              alt={item.titleEn}
+                              className="w-full h-auto object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                              fallbackTitle={item.titleEn}
+                            />
+                          )}
+                        </div>
+                        <figcaption className="p-4">
+                          <p className="text-[11px] text-[#7B1E13] mb-1">
+                            {item.category}
+                            {item.isSample ? ' · Demo Image' : ''}
+                          </p>
+                          <p className="text-sm font-serif-display font-semibold text-[#202020]">
+                            {lang === 'bn' ? item.titleBn : item.titleEn}
+                          </p>
+                        </figcaption>
+                      </button>
+                    </figure>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </div>
         )}
       </div>
@@ -265,78 +475,88 @@ export function GalleryPage() {
       {/* Fullscreen Lightbox (Portal-mounted above Navbar stacking context) */}
       {currentItem && lightboxIndex !== null && typeof document !== 'undefined'
         ? createPortal(
-        <div
-          className="app-modal-backdrop fixed inset-0 z-[1000] bg-[#14070C]/95 flex flex-col items-center justify-center p-4 sm:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Gallery Lightbox"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxIndex(null)}
-            className="absolute top-4 right-4 p-2.5 text-[#F8F3E9] bg-[#641E32]/80 hover:bg-[#641E32] rounded-md cursor-pointer"
-            aria-label="Close lightbox"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          {filtered.length > 1 ? (
-            <>
+            <div
+              className="app-modal-backdrop fixed inset-0 z-[1000] bg-[#14070C]/95 flex flex-col items-center justify-center p-4 sm:p-8"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Gallery Lightbox"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setLightboxIndex(null);
+              }}
+            >
               <button
                 type="button"
-                onClick={() =>
-                  setLightboxIndex((lightboxIndex - 1 + filtered.length) % filtered.length)
-                }
-                className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 p-2.5 text-[#F8F3E9] bg-[#641E32]/75 hover:bg-[#641E32] rounded-md cursor-pointer"
-                aria-label="Previous item"
+                onClick={() => setLightboxIndex(null)}
+                className="absolute top-4 right-4 p-2.5 text-[#F8F3E9] bg-[#641E32]/80 hover:bg-[#641E32] rounded-md cursor-pointer"
+                aria-label="Close lightbox"
               >
-                <ChevronLeft className="w-5 h-5" />
+                <X className="w-5 h-5" />
               </button>
-              <button
-                type="button"
-                onClick={() => setLightboxIndex((lightboxIndex + 1) % filtered.length)}
-                className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 p-2.5 text-[#F8F3E9] bg-[#641E32]/75 hover:bg-[#641E32] rounded-md cursor-pointer"
-                aria-label="Next item"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </>
-          ) : null}
 
-          <div className="max-w-5xl w-full flex flex-col items-center">
-            {currentItem.mediaType === 'video' ? (
-              <div className="w-full max-w-3xl aspect-video bg-black rounded overflow-hidden">
-                <iframe
-                  src={currentItem.mediaUrl}
-                  title={currentItem.titleEn}
-                  className="w-full h-full"
-                  allowFullScreen
-                />
+              {lightboxEntries.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIndex(
+                        (lightboxIndex - 1 + lightboxEntries.length) % lightboxEntries.length
+                      )
+                    }
+                    className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 p-2.5 text-[#F8F3E9] bg-[#641E32]/75 hover:bg-[#641E32] rounded-md cursor-pointer"
+                    aria-label="Previous item"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIndex((lightboxIndex + 1) % lightboxEntries.length)
+                    }
+                    className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 p-2.5 text-[#F8F3E9] bg-[#641E32]/75 hover:bg-[#641E32] rounded-md cursor-pointer"
+                    aria-label="Next item"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              ) : null}
+
+              <div className="max-w-5xl w-full flex flex-col items-center">
+                {currentItem.mediaType === 'video' ? (
+                  <div className="w-full max-w-3xl aspect-video bg-black rounded overflow-hidden">
+                    <iframe
+                      src={currentItem.url}
+                      title={currentItem.titleEn}
+                      className="w-full h-full"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <SafeImage
+                    src={currentItem.url}
+                    alt={currentItem.titleEn}
+                    className="max-h-[74vh] w-auto max-w-full object-contain rounded-sm border border-[#C6A15B]/35"
+                    fallbackTitle={currentItem.titleEn}
+                  />
+                )}
+                <div className="mt-5 text-center max-w-2xl">
+                  <p className="text-xs text-[#C6A15B] mb-1 tabular-nums">
+                    {lightboxIndex + 1} / {lightboxEntries.length} · {currentItem.category}
+                    {currentItem.isSample ? ' · Temporary Demonstration Visual' : ''}
+                  </p>
+                  <h3 className="text-lg font-serif-display font-semibold text-[#F8F3E9]">
+                    {lang === 'bn' ? currentItem.titleBn : currentItem.titleEn}
+                  </h3>
+                  {(lang === 'bn' ? currentItem.captionBn : currentItem.captionEn) ? (
+                    <p className="text-xs sm:text-sm text-[#F3EAD7]/85 mt-1">
+                      {lang === 'bn' ? currentItem.captionBn : currentItem.captionEn}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-            ) : (
-              <SafeImage
-                src={currentItem.mediaUrl}
-                alt={currentItem.titleEn}
-                className="max-h-[74vh] w-auto max-w-full object-contain rounded-sm border border-[#C6A15B]/35"
-                fallbackTitle={currentItem.titleEn}
-              />
-            )}
-            <div className="mt-5 text-center max-w-2xl">
-              <p className="text-xs text-[#C6A15B] mb-1">
-                {currentItem.category}
-                {currentItem.isSample ? ' · Temporary Demonstration Visual' : ''}
-              </p>
-              <h3 className="text-lg font-serif-display font-semibold text-[#F8F3E9]">
-                {lang === 'bn' ? currentItem.titleBn : currentItem.titleEn}
-              </h3>
-              <p className="text-xs sm:text-sm text-[#F3EAD7]/85 mt-1">
-                {lang === 'bn' ? currentItem.captionBn : currentItem.captionEn}
-              </p>
-            </div>
-          </div>
-        </div>,
-        document.body
-      ) : null}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { DEPARTMENTS } from '../data/seedData';
 import { RULEBOOK_CHAPTERS } from '../data/rulebookData';
 import type { PageRoute } from '../types';
 
@@ -15,7 +14,7 @@ interface SearchResult {
 }
 
 export function SearchModal() {
-  const { searchOpen, setSearchOpen, navigate, events, articles, notices, achievements, lang } = useApp();
+  const { searchOpen, setSearchOpen, navigate, departments, events, articles, notices, achievements, lang } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -37,7 +36,7 @@ export function SearchModal() {
     if (!q) return [];
     const items: SearchResult[] = [];
 
-    DEPARTMENTS.forEach((d) => {
+    departments.forEach((d) => {
       if (
         d.nameEn.toLowerCase().includes(q) ||
         d.nameBn.includes(q) ||
@@ -131,7 +130,7 @@ export function SearchModal() {
     });
 
     return items.slice(0, 12);
-  }, [query, events, articles, notices, achievements, lang]);
+  }, [query, departments, events, articles, notices, achievements, lang]);
 
   if (!searchOpen || typeof document === 'undefined') return null;
 

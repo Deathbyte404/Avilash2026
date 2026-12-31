@@ -1,37 +1,45 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Save, Search, Send, Trash2 } from 'lucide-react';
-import { IMAGE_PRESET_OPTIONS } from '../../data/seedData';
 import { deleteAdminDoc, togglePublishedAdmin, upsertAdminDoc } from '../../lib/firestoreService';
-import { formatErrorForUser, isValidSafeUrl } from '../../utils/validation';
+import type { StorageFolder } from '../../lib/storageService';
+import { formatErrorForUser, formatLinesList, isValidSafeUrl, parseLinesList } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
+import { ImageUploadField } from './ImageUploadField';
+import { MultiImageUploadField, type MultiUploadImageItem } from './MultiImageUploadField';
 
 export interface CrudField {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'image';
+  type: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'image' | 'file' | 'multiImage' | 'stringList';
   options?: string[];
   required?: boolean;
   maxLength?: number;
   rows?: number;
+  folder?: StorageFolder;
+  helperText?: string;
 }
 
 export function AdminContentCrudTab<T extends { id: string } & Record<string, unknown>>({
   title,
   entitySingular = 'Entry',
   collectionName,
+  storageFolder = 'events',
   items,
   fields,
   defaults,
+  headerActions,
   onRefresh,
   onFeedback,
 }: {
   title: string;
   entitySingular?: string;
   collectionName: string;
+  storageFolder?: StorageFolder;
   items: T[];
   fields: CrudField[];
   defaults: Record<string, unknown>;
+  headerActions?: React.ReactNode;
   onRefresh: () => Promise<void>;
   onFeedback: (msg: string, isError?: boolean) => void;
 }) {
@@ -86,7 +94,20 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
     setEditingId(item.id);
     const next: Record<string, unknown> = { ...defaults };
     fields.forEach((f) => {
-      if (item[f.key] !== undefined) next[f.key] = item[f.key];
+      if (item[f.key] !== undefined) {
+        if (f.type === 'stringList') {
+          next[f.key] = formatLinesList(item[f.key]);
+        } else if (f.type === 'multiImage' && Array.isArray(item[f.key])) {
+          next[f.key] = (item[f.key] as Array<Record<string, unknown>>).map((img, i) => ({
+            id: String(img.id || `img-${i}-${Date.now()}`),
+            url: String(img.url || ''),
+            storagePath: img.storagePath ? String(img.storagePath) : undefined,
+            caption: String(img.caption || ''),
+          }));
+        } else {
+          next[f.key] = item[f.key];
+        }
+      }
     });
     setFormState(next);
     setFormError(null);
@@ -102,10 +123,21 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
 
     for (const f of fields) {
       const val = working[f.key];
-      if (f.type === 'image' && typeof val === 'string' && !isValidSafeUrl(val)) {
-        const msg = `Please provide a valid HTTPS or relative URL for "${f.label}".`;
+      if ((f.type === 'image' || f.type === 'file') && typeof val === 'string' && !isValidSafeUrl(val)) {
+        const msg = `Invalid file URL detected for "${f.label}". Please upload the file again.`;
         setFormError(msg);
         return;
+      }
+      if (f.type === 'stringList') {
+        const arr = parseLinesList(val);
+        if (f.required && arr.length === 0) {
+          setFormError(`Please add at least one line for "${f.label}".`);
+          return;
+        }
+        continue;
+      }
+      if (f.type === 'multiImage') {
+        continue;
       }
       if (f.required && (val === undefined || val === null || String(val).trim() === '')) {
         const msg = `"${f.label}" is required.`;
@@ -122,10 +154,26 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
           payload[f.key] = Boolean(working[f.key]);
         } else if (f.type === 'number') {
           payload[f.key] = Number(working[f.key]) || 0;
+        } else if (f.type === 'stringList') {
+          payload[f.key] = parseLinesList(working[f.key]);
+        } else if (f.type === 'multiImage') {
+          const rawList = Array.isArray(working[f.key]) ? (working[f.key] as MultiUploadImageItem[]) : [];
+          payload[f.key] = rawList
+            .filter((it) => it && typeof it.url === 'string' && it.url.trim())
+            .slice(0, 30)
+            .map((it) => {
+              const out: Record<string, string> = {
+                url: it.url.trim(),
+                caption: (it.caption || '').trim().slice(0, 200),
+              };
+              if (it.storagePath) out.storagePath = it.storagePath;
+              return out;
+            });
         } else {
           payload[f.key] = String(working[f.key] ?? '').trim();
         }
       });
+
       await upsertAdminDoc(collectionName, editingId, payload);
       await onRefresh();
       setModalOpen(false);
@@ -192,10 +240,15 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
     String(obj.titleBn || obj.nameBn || '');
 
   const getPreviewSummary = (obj: Record<string, unknown>) =>
-    String(obj.summaryEn || obj.descriptionEn || obj.captionEn || obj.bioEn || '');
+    String(obj.summaryEn || obj.shortDescEn || obj.descriptionEn || obj.captionEn || obj.bioEn || '');
 
   const getPreviewBody = (obj: Record<string, unknown>) =>
-    String(obj.contentEn || obj.bodyEn || obj.descriptionEn || obj.captionEn || obj.bioEn || '');
+    String(obj.contentEn || obj.fullDescEn || obj.bodyEn || obj.descriptionEn || obj.captionEn || obj.bioEn || '');
+
+  const getPreviewGallery = (obj: Record<string, unknown>): Array<{ url: string; caption?: string }> =>
+    Array.isArray(obj.images)
+      ? (obj.images as Array<{ url: string; caption?: string }>).filter((x) => x?.url)
+      : [];
 
   const hasPublishedField = fields.some((f) => f.key === 'published');
 
@@ -210,14 +263,17 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
               {items.length} total record(s) · {items.filter((i) => Boolean(i.published)).length} published
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add New {entitySingular}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {headerActions}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add New {entitySingular}
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
@@ -256,7 +312,15 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
           <div className="divide-y divide-[#7B1E13]/15">
             {filteredItems.map((item) => {
               const titleText = String(item.titleEn || item.nameEn || item.id);
-              const metaText = [item.category || item.group || item.status, item.dateLabel, item.author]
+              const metaText = [
+                item.category || item.group || item.status,
+                item.dateLabel,
+                item.author,
+                item.orderIndex !== undefined ? `Order ${item.orderIndex}` : '',
+                Array.isArray(item.images) && item.images.length > 0
+                  ? `${item.images.length} extra photo(s)`
+                  : '',
+              ]
                 .filter(Boolean)
                 .join(' · ');
               const isPub = Boolean(item.published);
@@ -348,7 +412,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         )}
       </div>
 
-      {/* Create / Edit Modal (Portal-mounted, fixed Header/Footer, scrollable Body) */}
+      {/* Create / Edit Modal */}
       <AppModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -439,7 +503,13 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {fields.map((f) => {
-              const spanFull = f.type === 'textarea' || f.type === 'image' || f.type === 'checkbox';
+              const spanFull =
+                f.type === 'textarea' ||
+                f.type === 'image' ||
+                f.type === 'file' ||
+                f.type === 'multiImage' ||
+                f.type === 'stringList' ||
+                f.type === 'checkbox';
               const fieldInputId = `${formId}-${f.key}`;
               return (
                 <div key={f.key} className={spanFull ? 'sm:col-span-2' : ''}>
@@ -459,6 +529,50 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                       />
                       <span>{f.label}</span>
                     </label>
+                  ) : f.type === 'image' ? (
+                    <ImageUploadField
+                      label={f.label}
+                      value={String(formState[f.key] ?? '')}
+                      folder={f.folder || storageFolder}
+                      required={f.required}
+                      helperText={f.helperText}
+                      onChange={(url) =>
+                        setFormState((prev) => ({ ...prev, [f.key]: url }))
+                      }
+                    />
+                  ) : f.type === 'file' ? (
+                    <ImageUploadField
+                      label={f.label}
+                      value={String(formState[f.key] ?? '')}
+                      folder={f.folder || storageFolder}
+                      allowPdf
+                      showPresets={false}
+                      required={f.required}
+                      helperText={f.helperText}
+                      onChange={(url, meta) =>
+                        setFormState((prev) => ({
+                          ...prev,
+                          [f.key]: url,
+                          ...(meta?.fileName && !String(prev.attachmentLabel ?? '').trim()
+                            ? { attachmentLabel: meta.fileName }
+                            : {}),
+                        }))
+                      }
+                    />
+                  ) : f.type === 'multiImage' ? (
+                    <MultiImageUploadField
+                      label={f.label}
+                      value={
+                        Array.isArray(formState[f.key])
+                          ? (formState[f.key] as MultiUploadImageItem[])
+                          : []
+                      }
+                      folder={f.folder || storageFolder}
+                      helperText={f.helperText}
+                      onChange={(nextList) =>
+                        setFormState((prev) => ({ ...prev, [f.key]: nextList }))
+                      }
+                    />
                   ) : (
                     <>
                       <label
@@ -468,13 +582,21 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                         {f.label}{' '}
                         {f.required ? <span className="text-[#7B1E13]">*</span> : null}
                       </label>
-                      {f.type === 'textarea' ? (
+                      {f.type === 'textarea' || f.type === 'stringList' ? (
                         <textarea
                           id={fieldInputId}
-                          rows={f.rows || 4}
-                          value={String(formState[f.key] ?? '')}
-                          maxLength={f.maxLength || 2000}
-                          placeholder={`Enter ${f.label.toLowerCase()}...`}
+                          rows={f.rows || (f.type === 'stringList' ? 4 : 4)}
+                          value={
+                            f.type === 'stringList'
+                              ? formatLinesList(formState[f.key])
+                              : String(formState[f.key] ?? '')
+                          }
+                          maxLength={f.maxLength || 2500}
+                          placeholder={
+                            f.type === 'stringList'
+                              ? 'Enter one item per line...'
+                              : `Enter ${f.label.toLowerCase()}...`
+                          }
                           onChange={(e) =>
                             setFormState((prev) => ({ ...prev, [f.key]: e.target.value }))
                           }
@@ -495,45 +617,6 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                             </option>
                           ))}
                         </select>
-                      ) : f.type === 'image' ? (
-                        <div className="space-y-2">
-                          <input
-                            id={fieldInputId}
-                            type="text"
-                            value={String(formState[f.key] ?? '')}
-                            maxLength={500}
-                            placeholder="https://... or select a preset below"
-                            onChange={(e) =>
-                              setFormState((prev) => ({ ...prev, [f.key]: e.target.value }))
-                            }
-                            className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
-                          />
-                          {String(formState[f.key] ?? '').trim() ? (
-                            <img
-                              src={String(formState[f.key])}
-                              alt="Preview"
-                              referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                              className="h-24 w-auto rounded border border-[#7B1E13]/25 object-cover bg-[#F3EAD7]"
-                            />
-                          ) : null}
-                          <div className="flex flex-wrap gap-1.5">
-                            {IMAGE_PRESET_OPTIONS.map((p) => (
-                              <button
-                                key={p.url}
-                                type="button"
-                                onClick={() =>
-                                  setFormState((prev) => ({ ...prev, [f.key]: p.url }))
-                                }
-                                className="px-2.5 py-1 text-[11px] font-medium bg-[#F3EAD7] hover:bg-[#E7D8BA] text-[#3D1425] border border-[#7B1E13]/20 rounded cursor-pointer"
-                              >
-                                {p.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
                       ) : (
                         <input
                           id={fieldInputId}
@@ -547,6 +630,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                           className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
                         />
                       )}
+                      {f.helperText ? (
+                        <p className="text-[11px] text-[#5A4A42] mt-1">{f.helperText}</p>
+                      ) : null}
                     </>
                   )}
                 </div>
@@ -556,7 +642,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         </form>
       </AppModal>
 
-      {/* Preview Modal (Stacked cleanly above Create/Edit modal via z-[1100]) */}
+      {/* Preview Modal */}
       <AppModal
         open={Boolean(previewItem)}
         onClose={() => setPreviewItem(null)}
@@ -589,7 +675,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                 />
               </div>
             ) : null}
-            <div className="p-5 sm:p-6 space-y-3">
+            <div className="p-5 sm:p-6 space-y-4">
               <p className="text-xs font-medium text-[#7B1E13]">
                 {[previewItem.category || previewItem.group, previewItem.dateLabel, previewItem.author]
                   .filter(Boolean)
@@ -613,6 +699,29 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                   {getPreviewBody(previewItem)}
                 </p>
               ) : null}
+              {getPreviewGallery(previewItem).length > 0 ? (
+                <div className="pt-2 space-y-2">
+                  <p className="text-xs font-semibold text-[#3D1425]">
+                    Attached Gallery Images ({getPreviewGallery(previewItem).length})
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {getPreviewGallery(previewItem).map((img, i) => (
+                      <figure key={`${img.url}-${i}`} className="border border-[#7B1E13]/20 rounded overflow-hidden">
+                        <SafeImage
+                          src={img.url}
+                          alt={img.caption || `Image ${i + 1}`}
+                          className="w-full aspect-[4/3] object-cover"
+                        />
+                        {img.caption ? (
+                          <figcaption className="px-2 py-1 text-[11px] text-[#4A3B35] bg-[#F8F3E9]">
+                            {img.caption}
+                          </figcaption>
+                        ) : null}
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -620,4 +729,3 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
     </div>
   );
 }
-

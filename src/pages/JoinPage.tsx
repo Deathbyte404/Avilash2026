@@ -19,16 +19,18 @@ import {
   RulebookDivider,
 } from '../components/HeritageOrnament';
 
-const DEPARTMENT_OPTIONS = DEPARTMENTS.map((d) => d.nameEn.replace(' Department', ''));
-
 export function JoinPage() {
-  const { lang, navigate, selectedDepartmentId } = useApp();
+  const { lang, navigate, selectedDepartmentId, departments: liveDepartments } = useApp();
+  const activeDepartments = liveDepartments.length > 0 ? liveDepartments : DEPARTMENTS;
+  const DEPARTMENT_OPTIONS = activeDepartments.map((d) =>
+    d.nameEn.replace(' Department', '').trim()
+  );
 
   const initialDept =
     DEPARTMENT_OPTIONS.find(
       (name) =>
         name.toLowerCase() === selectedDepartmentId?.toLowerCase() ||
-        selectedDepartmentId === DEPARTMENTS.find((d) => d.nameEn.startsWith(name))?.id
+        selectedDepartmentId === activeDepartments.find((d) => d.nameEn.startsWith(name))?.id
     ) || DEPARTMENT_OPTIONS[0];
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);

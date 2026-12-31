@@ -6,18 +6,22 @@ import {
   fetchAdminRecord,
   fetchPublishedAchievements,
   fetchPublishedArticles,
+  fetchPublishedDepartments,
   fetchPublishedEvents,
   fetchPublishedGallery,
+  fetchPublishedGalleryAlbums,
   fetchPublishedNotices,
   fetchPublishedTeam,
   fetchSiteContentWithStatus,
 } from '../lib/firestoreService';
 import {
   DEFAULT_SITE_CONTENT,
+  DEPARTMENTS,
   INITIAL_SAMPLE_ACHIEVEMENTS,
   INITIAL_SAMPLE_ARTICLES,
   INITIAL_SAMPLE_EVENTS,
   INITIAL_SAMPLE_GALLERY,
+  INITIAL_SAMPLE_GALLERY_ALBUMS,
   INITIAL_SAMPLE_NOTICES,
   INITIAL_TEAM_PLACEHOLDERS,
 } from '../data/seedData';
@@ -25,6 +29,8 @@ import type {
   AchievementItem,
   ArticleItem,
   CulturalEvent,
+  Department,
+  GalleryAlbum,
   GalleryItem,
   Language,
   NoticeItem,
@@ -67,9 +73,11 @@ interface AppContextValue {
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
   siteContent: SiteContent;
+  departments: Department[];
   events: CulturalEvent[];
   articles: ArticleItem[];
   gallery: GalleryItem[];
+  galleryAlbums: GalleryAlbum[];
   notices: NoticeItem[];
   team: TeamProfile[];
   achievements: AchievementItem[];
@@ -103,6 +111,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [departments, setDepartments] = useState<Department[]>(DEPARTMENTS);
   const [events, setEvents] = useState<CulturalEvent[]>(() =>
     INITIAL_SAMPLE_EVENTS.map((e, i) => ({ ...e, id: `sample-event-${i + 1}` }))
   );
@@ -111,6 +120,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [gallery, setGallery] = useState<GalleryItem[]>(() =>
     INITIAL_SAMPLE_GALLERY.map((g, i) => ({ ...g, id: `sample-gallery-${i + 1}` }))
+  );
+  const [galleryAlbums, setGalleryAlbums] = useState<GalleryAlbum[]>(() =>
+    INITIAL_SAMPLE_GALLERY_ALBUMS.map((alb, i) => ({ ...alb, id: `sample-album-${i + 1}` }))
   );
   const [notices, setNotices] = useState<NoticeItem[]>(() =>
     INITIAL_SAMPLE_NOTICES.map((n, i) => ({ ...n, id: `sample-notice-${i + 1}` }))
@@ -166,21 +178,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshPublicData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [{ content, exists }, evs, arts, gal, nots, tm, ach] = await Promise.all([
+      const [{ content, exists }, depts, evs, arts, gal, albums, nots, tm, ach] = await Promise.all([
         fetchSiteContentWithStatus(),
+        fetchPublishedDepartments(),
         fetchPublishedEvents(),
         fetchPublishedArticles(),
         fetchPublishedGallery(),
+        fetchPublishedGalleryAlbums(),
         fetchPublishedNotices(),
         fetchPublishedTeam(),
         fetchPublishedAchievements(),
       ]);
       setSiteContent(content);
-      // Once Firestore siteContent/main exists (initialized via Admin Seed/Save), treat DB as source of truth
-      // so deleting or unpublishing the last record immediately reflects on the public website.
+      // Keep default 6 departments until at least one Firestore department is published/seeded
+      // so existing deployments never show an empty Departments page before seeding.
+      if (depts.length > 0) setDepartments(depts);
       if (exists || evs.length > 0) setEvents(evs);
       if (exists || arts.length > 0) setArticles(arts);
       if (exists || gal.length > 0) setGallery(gal);
+      if (albums.length > 0) setGalleryAlbums(albums);
+      else if (exists && gal.length === 0) setGalleryAlbums([]);
       if (exists || nots.length > 0) setNotices(nots);
       if (exists || tm.length > 0) setTeam(tm);
       if (exists || ach.length > 0) setAchievements(ach);
@@ -261,9 +278,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         searchOpen,
         setSearchOpen,
         siteContent,
+        departments,
         events,
         articles,
         gallery,
+        galleryAlbums,
         notices,
         team,
         achievements,

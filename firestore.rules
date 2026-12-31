@@ -44,6 +44,14 @@ service cloud.firestore {
       return val is string && val.size() <= maxLen;
     }
 
+    function isOptStrField(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBoolField(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
     // ---- Validation Blueprints ----
     function isValidAdmin(data) {
       return isValidId(data.uid)
@@ -67,7 +75,7 @@ service cloud.firestore {
         && data.interests.size() > 0
         && data.interests.size() <= 10
         && data.interests[0] is string
-        && isStr(data.preferredDepartment, 2, 80)
+        && isStr(data.preferredDepartment, 2, 120)
         && data.hasParticipated is bool
         && isOptStr(data.experienceDetails, 1200)
         && isStr(data.motivation, 10, 1200)
@@ -85,12 +93,36 @@ service cloud.firestore {
         && isStr(data.studentId, 1, 40)
         && isStr(data.studentClass, 1, 20)
         && isStr(data.section, 1, 20)
-        && isStr(data.department, 2, 80)
+        && isStr(data.department, 2, 120)
         && isStr(data.contactNumber, 7, 24)
         && isOptStr(data.email, 180)
         && isOptStr(data.applicationId, 128)
         && isStr(data.joinedLabel, 2, 60)
         && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDepartment(data) {
+      return isStr(data.slug, 1, 80)
+        && isStr(data.nameEn, 2, 140)
+        && isStr(data.nameBn, 2, 160)
+        && isOptStr(data.shortDescEn, 400)
+        && isOptStr(data.shortDescBn, 500)
+        && isStr(data.fullDescEn, 5, 2500)
+        && isStr(data.fullDescBn, 5, 2500)
+        && data.activitiesEn is list
+        && data.activitiesEn.size() <= 20
+        && data.activitiesBn is list
+        && data.activitiesBn.size() <= 20
+        && data.skillsEn is list
+        && data.skillsEn.size() <= 20
+        && data.skillsBn is list
+        && data.skillsBn.size() <= 20
+        && isOptStr(data.imageUrl, 1000)
+        && data.orderIndex is number
+        && data.published is bool
+        && isOptBoolField(data, 'isSample')
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -104,7 +136,7 @@ service cloud.firestore {
         && isOptStr(data.venue, 160)
         && isStr(data.descriptionEn, 5, 2000)
         && isStr(data.descriptionBn, 5, 2000)
-        && isOptStr(data.imageUrl, 500)
+        && isOptStr(data.imageUrl, 1000)
         && data.isSample is bool
         && data.published is bool
         && data.createdAt is timestamp
@@ -121,7 +153,8 @@ service cloud.firestore {
         && isStr(data.summaryBn, 5, 600)
         && isStr(data.contentEn, 5, 12000)
         && isStr(data.contentBn, 5, 12000)
-        && isOptStr(data.imageUrl, 500)
+        && isOptStr(data.imageUrl, 1000)
+        && (!('images' in data) || (data.images is list && data.images.size() <= 30))
         && data.isSample is bool
         && data.published is bool
         && data.createdAt is timestamp
@@ -133,9 +166,24 @@ service cloud.firestore {
         && isStr(data.titleBn, 2, 160)
         && data.category in ['Performances', 'Rehearsals', 'Behind the Scenes', 'Events', 'Team Moments', 'Achievements']
         && data.mediaType in ['image', 'video']
-        && isStr(data.mediaUrl, 4, 500)
+        && isStr(data.mediaUrl, 4, 1000)
         && isOptStr(data.captionEn, 600)
         && isOptStr(data.captionBn, 600)
+        && data.isSample is bool
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryAlbum(data) {
+      return isStr(data.titleEn, 2, 160)
+        && isStr(data.titleBn, 2, 180)
+        && isOptStr(data.descriptionEn, 1000)
+        && isOptStr(data.descriptionBn, 1000)
+        && data.category in ['Performances', 'Rehearsals', 'Behind the Scenes', 'Events', 'Team Moments', 'Achievements']
+        && isOptStr(data.coverImageUrl, 1000)
+        && data.photos is list
+        && data.photos.size() <= 60
         && data.isSample is bool
         && data.published is bool
         && data.createdAt is timestamp
@@ -149,7 +197,7 @@ service cloud.firestore {
         && isStr(data.dateLabel, 2, 60)
         && isStr(data.bodyEn, 5, 3000)
         && isStr(data.bodyBn, 5, 3000)
-        && isOptStr(data.attachmentUrl, 500)
+        && isOptStr(data.attachmentUrl, 1000)
         && isOptStr(data.attachmentLabel, 120)
         && data.pinned is bool
         && data.published is bool
@@ -166,7 +214,7 @@ service cloud.firestore {
         && isOptStr(data.department, 100)
         && isOptStr(data.bioEn, 800)
         && isOptStr(data.bioBn, 800)
-        && isOptStr(data.photoUrl, 500)
+        && isOptStr(data.photoUrl, 1000)
         && data.orderIndex is number
         && data.isPlaceholder is bool
         && data.published is bool
@@ -181,7 +229,7 @@ service cloud.firestore {
         && isStr(data.dateLabel, 2, 60)
         && isStr(data.descriptionEn, 5, 1500)
         && isStr(data.descriptionBn, 5, 1500)
-        && isOptStr(data.imageUrl, 500)
+        && isOptStr(data.imageUrl, 1000)
         && data.isSample is bool
         && data.published is bool
         && data.createdAt is timestamp
@@ -193,19 +241,19 @@ service cloud.firestore {
         && isStr(data.heroTitleBn, 2, 180)
         && isStr(data.heroSubtitleBn, 2, 220)
         && isStr(data.heroSubtitleEn, 2, 260)
-        && isOptStr(data.heroDescriptionEn, 600)
-        && isOptStr(data.heroDescriptionBn, 600)
-        && isOptStr(data.heroImageUrl, 500)
+        && isOptStr(data.heroDescriptionEn, 800)
+        && isOptStr(data.heroDescriptionBn, 800)
+        && isOptStr(data.heroImageUrl, 1000)
         && isOptStr(data.welcomeHeadingBn, 140)
         && isOptStr(data.welcomeHeadingEn, 140)
-        && isOptStr(data.welcomeBodyBn, 1000)
-        && isOptStr(data.welcomeBodyEn, 1000)
-        && isOptStr(data.storyBodyEn, 2000)
-        && isOptStr(data.storyBodyBn, 2000)
-        && isOptStr(data.visionEn, 1000)
-        && isOptStr(data.visionBn, 1000)
-        && isOptStr(data.missionEn, 1000)
-        && isOptStr(data.missionBn, 1000)
+        && isOptStr(data.welcomeBodyBn, 1500)
+        && isOptStr(data.welcomeBodyEn, 1500)
+        && isOptStr(data.storyBodyEn, 2500)
+        && isOptStr(data.storyBodyBn, 2500)
+        && isOptStr(data.visionEn, 1500)
+        && isOptStr(data.visionBn, 1500)
+        && isOptStr(data.missionEn, 1500)
+        && isOptStr(data.missionBn, 1500)
         && isOptStr(data.pledgeBn, 400)
         && isOptStr(data.pledgeEn, 400)
         && isOptStr(data.ctaHeadingEn, 160)
@@ -217,6 +265,73 @@ service cloud.firestore {
         && isOptStr(data.youtubeUrl, 300)
         && isOptStr(data.addressEn, 240)
         && isOptStr(data.addressBn, 240)
+        // Extended optional Home & About fields
+        && isOptStrField(data, 'heroKickerEn', 180)
+        && isOptStrField(data, 'heroKickerBn', 200)
+        && isOptStrField(data, 'heroPrimaryBtnEn', 80)
+        && isOptStrField(data, 'heroPrimaryBtnBn', 80)
+        && isOptStrField(data, 'heroPrimaryBtnRoute', 60)
+        && isOptStrField(data, 'heroSecondaryBtnEn', 80)
+        && isOptStrField(data, 'heroSecondaryBtnBn', 80)
+        && isOptStrField(data, 'heroSecondaryBtnRoute', 60)
+        && isOptStrField(data, 'promoTextEn', 320)
+        && isOptStrField(data, 'promoTextBn', 360)
+        && isOptStrField(data, 'aboutPreviewKickerEn', 100)
+        && isOptStrField(data, 'aboutPreviewKickerBn', 120)
+        && isOptStrField(data, 'aboutPreviewHeadingEn', 220)
+        && isOptStrField(data, 'aboutPreviewHeadingBn', 240)
+        && isOptStrField(data, 'aboutPreviewImageUrl', 1000)
+        && isOptStrField(data, 'activitiesKickerEn', 100)
+        && isOptStrField(data, 'activitiesKickerBn', 120)
+        && isOptStrField(data, 'activitiesHeadingEn', 180)
+        && isOptStrField(data, 'activitiesHeadingBn', 200)
+        && isOptStrField(data, 'featuredEventsKickerEn', 100)
+        && isOptStrField(data, 'featuredEventsKickerBn', 120)
+        && isOptStrField(data, 'featuredEventsHeadingEn', 180)
+        && isOptStrField(data, 'featuredEventsHeadingBn', 200)
+        && isOptStrField(data, 'featuredArticlesKickerEn', 100)
+        && isOptStrField(data, 'featuredArticlesKickerBn', 120)
+        && isOptStrField(data, 'featuredArticlesHeadingEn', 180)
+        && isOptStrField(data, 'featuredArticlesHeadingBn', 200)
+        && isOptStrField(data, 'featuredDepartmentsHeadingEn', 180)
+        && isOptStrField(data, 'featuredDepartmentsHeadingBn', 200)
+        && isOptBoolField(data, 'showFeaturedEvents')
+        && isOptBoolField(data, 'showFeaturedArticles')
+        && isOptBoolField(data, 'showFeaturedDepartments')
+        && isOptStrField(data, 'aboutHeroKickerEn', 120)
+        && isOptStrField(data, 'aboutHeroKickerBn', 140)
+        && isOptStrField(data, 'aboutHeroTitleEn', 180)
+        && isOptStrField(data, 'aboutHeroTitleBn', 200)
+        && isOptStrField(data, 'aboutHeroSubtitleEn', 360)
+        && isOptStrField(data, 'aboutHeroSubtitleBn', 400)
+        && isOptStrField(data, 'storyHeadingEn', 140)
+        && isOptStrField(data, 'storyHeadingBn', 160)
+        && isOptStrField(data, 'storyExtraEn', 2500)
+        && isOptStrField(data, 'storyExtraBn', 2500)
+        && isOptStrField(data, 'aboutImageUrl', 1000)
+        && isOptStrField(data, 'visionHeadingEn', 140)
+        && isOptStrField(data, 'visionHeadingBn', 160)
+        && isOptStrField(data, 'missionHeadingEn', 140)
+        && isOptStrField(data, 'missionHeadingBn', 160)
+        && isOptStrField(data, 'objectivesHeadingEn', 140)
+        && isOptStrField(data, 'objectivesHeadingBn', 160)
+        && isOptStrField(data, 'objectivesEn', 4000)
+        && isOptStrField(data, 'objectivesBn', 4000)
+        && isOptStrField(data, 'whyHeadingEn', 140)
+        && isOptStrField(data, 'whyHeadingBn', 160)
+        && isOptStrField(data, 'whyBodyEn', 2000)
+        && isOptStrField(data, 'whyBodyBn', 2000)
+        && isOptStrField(data, 'journeyHeadingEn', 140)
+        && isOptStrField(data, 'journeyHeadingBn', 160)
+        && isOptStrField(data, 'journeyBodyEn', 2000)
+        && isOptStrField(data, 'journeyBodyBn', 2000)
+        && isOptStrField(data, 'ctaKickerEn', 100)
+        && isOptStrField(data, 'ctaKickerBn', 120)
+        && isOptStrField(data, 'ctaHeadingBn', 180)
+        && isOptStrField(data, 'ctaSubtitleEn', 240)
+        && isOptStrField(data, 'ctaBtnEn', 80)
+        && isOptStrField(data, 'ctaBtnBn', 80)
+        && isOptStrField(data, 'ctaBtnRoute', 60)
         && data.updatedAt is timestamp
         && isStr(data.updatedBy, 1, 128);
     }
@@ -318,6 +433,38 @@ service cloud.firestore {
       allow delete: if isValidId(memberId) && isAdmin();
     }
 
+    // 3b. Cultural Departments (Full Admin CRUD)
+    match /departments/{departmentId} {
+      allow get: if isValidId(departmentId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(departmentId)
+        && isAdmin()
+        && isValidDepartment(incoming())
+        && incoming().keys().hasAll([
+          'slug', 'nameEn', 'nameBn', 'shortDescEn', 'shortDescBn', 'fullDescEn', 'fullDescBn',
+          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'orderIndex',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'slug', 'nameEn', 'nameBn', 'shortDescEn', 'shortDescBn', 'fullDescEn', 'fullDescBn',
+          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'orderIndex',
+          'published', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(departmentId)
+        && isAdmin()
+        && isValidDepartment(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'nameEn', 'nameBn', 'shortDescEn', 'shortDescBn', 'fullDescEn', 'fullDescBn',
+          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'orderIndex',
+          'published', 'isSample', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(departmentId) && isAdmin();
+    }
+
     // 4. Cultural Events
     match /events/{eventId} {
       allow get: if isValidId(eventId) && (existing().published == true || isAdmin());
@@ -347,7 +494,7 @@ service cloud.firestore {
       allow delete: if isValidId(eventId) && isAdmin();
     }
 
-    // 4b. Articles & Stories (Full Admin CRUD)
+    // 4b. Articles & Stories (Full Admin CRUD + multiple images)
     match /articles/{articleId} {
       allow get: if isValidId(articleId) && (existing().published == true || isAdmin());
       allow list: if existing().published == true || isAdmin();
@@ -362,7 +509,7 @@ service cloud.firestore {
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
           'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
-          'imageUrl', 'isSample', 'published', 'createdAt', 'updatedAt'
+          'imageUrl', 'images', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -372,14 +519,14 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
           'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
-          'imageUrl', 'isSample', 'published', 'updatedAt'
+          'imageUrl', 'images', 'isSample', 'published', 'updatedAt'
         ])
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(articleId) && isAdmin();
     }
 
-    // 5. Gallery Items
+    // 5. Gallery Items (Legacy single items)
     match /gallery/{itemId} {
       allow get: if isValidId(itemId) && (existing().published == true || isAdmin());
       allow list: if existing().published == true || isAdmin();
@@ -406,6 +553,35 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 5b. Gallery Albums (Multi-Photo Albums)
+    match /galleryAlbums/{albumId} {
+      allow get: if isValidId(albumId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(albumId)
+        && isAdmin()
+        && isValidGalleryAlbum(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'descriptionEn', 'descriptionBn',
+          'category', 'coverImageUrl', 'photos', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'descriptionEn', 'descriptionBn',
+          'category', 'coverImageUrl', 'photos', 'isSample', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(albumId)
+        && isAdmin()
+        && isValidGalleryAlbum(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'descriptionEn', 'descriptionBn',
+          'category', 'coverImageUrl', 'photos', 'isSample', 'published', 'updatedAt'
+        ])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(albumId) && isAdmin();
     }
 
     // 6. Notice Board

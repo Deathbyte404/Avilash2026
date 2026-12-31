@@ -57,6 +57,12 @@ export interface ClubMember {
   updatedAt?: unknown;
 }
 
+export interface MediaImageItem {
+  url: string;
+  storagePath?: string;
+  caption?: string;
+}
+
 export type EventCategory =
   | 'Cultural Programs'
   | 'Theatre Performances'
@@ -104,6 +110,7 @@ export interface ArticleItem {
   contentEn: string;
   contentBn: string;
   imageUrl: string;
+  images?: MediaImageItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -127,6 +134,30 @@ export interface GalleryItem {
   mediaUrl: string;
   captionEn: string;
   captionBn: string;
+  isSample: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface GalleryAlbumPhoto {
+  id: string;
+  url: string;
+  storagePath?: string;
+  captionEn: string;
+  captionBn: string;
+  orderIndex: number;
+}
+
+export interface GalleryAlbum {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  category: GalleryCategory;
+  coverImageUrl: string;
+  photos: GalleryAlbumPhoto[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -194,6 +225,9 @@ export interface AchievementItem {
 }
 
 export interface SiteContent {
+  // Hero
+  heroKickerEn?: string;
+  heroKickerBn?: string;
   heroTitleEn: string;
   heroTitleBn: string;
   heroSubtitleBn: string;
@@ -201,20 +235,90 @@ export interface SiteContent {
   heroDescriptionEn: string;
   heroDescriptionBn: string;
   heroImageUrl: string;
+  heroPrimaryBtnEn?: string;
+  heroPrimaryBtnBn?: string;
+  heroPrimaryBtnRoute?: string;
+  heroSecondaryBtnEn?: string;
+  heroSecondaryBtnBn?: string;
+  heroSecondaryBtnRoute?: string;
+  // Home Welcome / Intro
   welcomeHeadingBn: string;
   welcomeHeadingEn: string;
   welcomeBodyBn: string;
   welcomeBodyEn: string;
+  promoTextEn?: string;
+  promoTextBn?: string;
+  // Home About Preview
+  aboutPreviewKickerEn?: string;
+  aboutPreviewKickerBn?: string;
+  aboutPreviewHeadingEn?: string;
+  aboutPreviewHeadingBn?: string;
+  aboutPreviewImageUrl?: string;
+  // Home Sections Headings & Toggles
+  activitiesKickerEn?: string;
+  activitiesKickerBn?: string;
+  activitiesHeadingEn?: string;
+  activitiesHeadingBn?: string;
+  featuredEventsKickerEn?: string;
+  featuredEventsKickerBn?: string;
+  featuredEventsHeadingEn?: string;
+  featuredEventsHeadingBn?: string;
+  featuredArticlesKickerEn?: string;
+  featuredArticlesKickerBn?: string;
+  featuredArticlesHeadingEn?: string;
+  featuredArticlesHeadingBn?: string;
+  featuredDepartmentsHeadingEn?: string;
+  featuredDepartmentsHeadingBn?: string;
+  showFeaturedEvents?: boolean;
+  showFeaturedArticles?: boolean;
+  showFeaturedDepartments?: boolean;
+  // About Page
+  aboutHeroKickerEn?: string;
+  aboutHeroKickerBn?: string;
+  aboutHeroTitleEn?: string;
+  aboutHeroTitleBn?: string;
+  aboutHeroSubtitleEn?: string;
+  aboutHeroSubtitleBn?: string;
+  storyHeadingEn?: string;
+  storyHeadingBn?: string;
   storyBodyEn: string;
   storyBodyBn: string;
+  storyExtraEn?: string;
+  storyExtraBn?: string;
+  aboutImageUrl?: string;
+  visionHeadingEn?: string;
+  visionHeadingBn?: string;
   visionEn: string;
   visionBn: string;
+  missionHeadingEn?: string;
+  missionHeadingBn?: string;
   missionEn: string;
   missionBn: string;
+  objectivesHeadingEn?: string;
+  objectivesHeadingBn?: string;
+  objectivesEn?: string;
+  objectivesBn?: string;
+  whyHeadingEn?: string;
+  whyHeadingBn?: string;
+  whyBodyEn?: string;
+  whyBodyBn?: string;
+  journeyHeadingEn?: string;
+  journeyHeadingBn?: string;
+  journeyBodyEn?: string;
+  journeyBodyBn?: string;
+  // Pledge & CTA
   pledgeBn: string;
   pledgeEn: string;
+  ctaKickerEn?: string;
+  ctaKickerBn?: string;
   ctaHeadingEn: string;
+  ctaHeadingBn?: string;
   ctaSubtitleBn: string;
+  ctaSubtitleEn?: string;
+  ctaBtnEn?: string;
+  ctaBtnBn?: string;
+  ctaBtnRoute?: string;
+  // Contact & Social
   officialEmail: string;
   officialPhone: string;
   facebookUrl: string;
@@ -260,4 +364,9 @@ export interface Department {
   skillsEn: string[];
   skillsBn: string[];
   imageUrl: string;
+  orderIndex?: number;
+  published?: boolean;
+  isSample?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }

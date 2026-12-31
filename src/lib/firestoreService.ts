@@ -19,10 +19,12 @@ import {
 } from './firebase';
 import {
   DEFAULT_SITE_CONTENT,
+  DEPARTMENTS,
   INITIAL_SAMPLE_ACHIEVEMENTS,
   INITIAL_SAMPLE_ARTICLES,
   INITIAL_SAMPLE_EVENTS,
   INITIAL_SAMPLE_GALLERY,
+  INITIAL_SAMPLE_GALLERY_ALBUMS,
   INITIAL_SAMPLE_NOTICES,
   INITIAL_TEAM_PLACEHOLDERS,
 } from '../data/seedData';
@@ -33,6 +35,8 @@ import type {
   ClubMember,
   ContactMessage,
   CulturalEvent,
+  Department,
+  GalleryAlbum,
   GalleryItem,
   MembershipApplication,
   NoticeItem,
@@ -154,6 +158,29 @@ export async function fetchPublishedAchievements(): Promise<AchievementItem[]> {
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AchievementItem, 'id'>) }));
   } catch (error) {
     console.warn('Achievements fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedDepartments(): Promise<Department[]> {
+  try {
+    const q = query(collection(db, 'departments'), where('published', '==', true), limit(40));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Department, 'id'>) }));
+    return items.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
+  } catch (error) {
+    console.warn('Departments fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedGalleryAlbums(): Promise<GalleryAlbum[]> {
+  try {
+    const q = query(collection(db, 'galleryAlbums'), where('published', '==', true), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GalleryAlbum, 'id'>) }));
+  } catch (error) {
+    console.warn('Gallery albums fallback:', error);
     return [];
   }
 }
@@ -500,6 +527,36 @@ export async function deleteAdminDoc(colName: string, id: string): Promise<void>
 }
 
 // ---- Explicit One-Click Seed Sample Content (Admin-Only, Guarded) ----
+export async function seedDepartmentsToFirestore(): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    DEPARTMENTS.forEach((dept, idx) => {
+      batch.set(doc(db, 'departments', dept.id), {
+        slug: dept.slug,
+        nameEn: dept.nameEn,
+        nameBn: dept.nameBn,
+        shortDescEn: dept.shortDescEn,
+        shortDescBn: dept.shortDescBn,
+        fullDescEn: dept.fullDescEn,
+        fullDescBn: dept.fullDescBn,
+        activitiesEn: dept.activitiesEn,
+        activitiesBn: dept.activitiesBn,
+        skillsEn: dept.skillsEn,
+        skillsBn: dept.skillsBn,
+        imageUrl: dept.imageUrl,
+        orderIndex: dept.orderIndex ?? idx + 1,
+        published: true,
+        isSample: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'batch-seed-departments');
+  }
+}
+
 export async function seedInitialContentToFirestore(uid: string): Promise<void> {
   try {
     const batch = writeBatch(db);
@@ -508,6 +565,28 @@ export async function seedInitialContentToFirestore(uid: string): Promise<void> 
       ...DEFAULT_SITE_CONTENT,
       updatedAt: serverTimestamp(),
       updatedBy: uid,
+    });
+
+    DEPARTMENTS.forEach((dept, idx) => {
+      batch.set(doc(db, 'departments', dept.id), {
+        slug: dept.slug,
+        nameEn: dept.nameEn,
+        nameBn: dept.nameBn,
+        shortDescEn: dept.shortDescEn,
+        shortDescBn: dept.shortDescBn,
+        fullDescEn: dept.fullDescEn,
+        fullDescBn: dept.fullDescBn,
+        activitiesEn: dept.activitiesEn,
+        activitiesBn: dept.activitiesBn,
+        skillsEn: dept.skillsEn,
+        skillsBn: dept.skillsBn,
+        imageUrl: dept.imageUrl,
+        orderIndex: dept.orderIndex ?? idx + 1,
+        published: true,
+        isSample: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
     });
 
     INITIAL_SAMPLE_EVENTS.forEach((ev, idx) => {
@@ -529,6 +608,14 @@ export async function seedInitialContentToFirestore(uid: string): Promise<void> 
     INITIAL_SAMPLE_GALLERY.forEach((g, idx) => {
       batch.set(doc(db, 'gallery', `sample-gallery-${idx + 1}`), {
         ...g,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    INITIAL_SAMPLE_GALLERY_ALBUMS.forEach((alb, idx) => {
+      batch.set(doc(db, 'galleryAlbums', `sample-album-${idx + 1}`), {
+        ...alb,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

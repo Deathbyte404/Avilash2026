@@ -31,6 +31,9 @@ export const IMAGE_PRESET_OPTIONS = [
 ];
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
+  // Hero
+  heroKickerEn: 'Dinajpur Zilla School · Dinajpur, Bangladesh',
+  heroKickerBn: 'দিনাজপুর জিলা স্কুল · দিনাজপুর, বাংলাদেশ',
   heroTitleEn: 'Where Dreams Find Their Expression.',
   heroTitleBn: 'যেখানে স্বপ্ন খুঁজে পায় তার প্রকাশ।',
   heroSubtitleBn: 'সংস্কৃতি, সৃজনশীলতা ও প্রতিভার এক নতুন ঠিকানা।',
@@ -40,30 +43,122 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   heroDescriptionBn:
     'দিনাজপুর জিলা স্কুলের অফিসিয়াল সাংস্কৃতিক ক্লাব অভিলাষে স্বাগতম। সৃজনশীলতা, শৈল্পিক চর্চা ও সাংস্কৃতিক উৎকর্ষের মাধ্যমে শিক্ষার্থীদের প্রতিভা বিকাশের একটি সম্মানজনক মঞ্চ।',
   heroImageUrl: CULTURAL_IMAGES.hero,
+  heroPrimaryBtnEn: 'Become a Member',
+  heroPrimaryBtnBn: 'সদস্য হোন',
+  heroPrimaryBtnRoute: '/join',
+  heroSecondaryBtnEn: 'Explore Avilash',
+  heroSecondaryBtnBn: 'অভিলাষকে জানুন',
+  heroSecondaryBtnRoute: '/about',
+  // Welcome / Intro
   welcomeHeadingBn: 'স্বাগতম অভিলাষে',
   welcomeHeadingEn: 'Welcome to Avilash',
   welcomeBodyBn:
     'অভিলাষ হলো দিনাজপুর জিলা স্কুলের শিক্ষার্থীদের জন্য একটি সৃজনশীল সাংস্কৃতিক পরিবার—যেখানে প্রতিটি শিক্ষার্থী নাটক, নৃত্য, সংগীত, আবৃত্তি, উপস্থাপনা ও চারুকলার মাধ্যমে নিজের প্রতিভাকে আবিষ্কার করতে এবং আত্মবিশ্বাসের সাথে বিকশিত হতে পারে।',
   welcomeBodyEn:
     'Avilash is a creative cultural sanctuary for the students of Dinajpur Zilla School—a platform built on respect, discipline, and collaboration where students explore acting, dance, music, recitation, anchoring, and visual arts.',
+  promoTextEn: '',
+  promoTextBn: '',
+  // About Preview on Home
+  aboutPreviewKickerEn: 'About Avilash',
+  aboutPreviewKickerBn: 'আমাদের পরিচয়',
+  aboutPreviewHeadingEn: 'A Cultural Institution Grounded in Heritage & Fairness',
+  aboutPreviewHeadingBn: '“অভিলাষ” — যেখানে স্বপ্ন, শৃঙ্খলা ও সৃজনশীলতা একসাথে পথ চলে',
+  aboutPreviewImageUrl: CULTURAL_IMAGES.theatre,
+  // Home Section Headings & Visibility
+  activitiesKickerEn: 'Cultural Disciplines',
+  activitiesKickerBn: 'শিল্পচর্চার ক্ষেত্র',
+  activitiesHeadingEn: 'Explore Our Activities',
+  activitiesHeadingBn: 'আমাদের কার্যক্রম ও বিভাগ',
+  featuredEventsKickerEn: 'Events & Programs',
+  featuredEventsKickerBn: 'অনুষ্ঠান ও আয়োজন',
+  featuredEventsHeadingEn: 'Featured Events',
+  featuredEventsHeadingBn: 'নির্বাচিত অনুষ্ঠানসমূহ',
+  featuredArticlesKickerEn: 'Editorial & Stories',
+  featuredArticlesKickerBn: 'প্রবন্ধ ও প্রকাশনা',
+  featuredArticlesHeadingEn: 'Featured Articles',
+  featuredArticlesHeadingBn: 'নির্বাচিত প্রবন্ধসমূহ',
+  featuredDepartmentsHeadingEn: 'Six Dedicated Departments',
+  featuredDepartmentsHeadingBn: 'আমাদের বিভাগসমূহ',
+  showFeaturedEvents: true,
+  showFeaturedArticles: true,
+  showFeaturedDepartments: true,
+  // About Page
+  aboutHeroKickerEn: 'About Us',
+  aboutHeroKickerBn: 'আমাদের পরিচিতি',
+  aboutHeroTitleEn: 'Our Story, Vision & Purpose',
+  aboutHeroTitleBn: 'অভিলাষের গল্প ও লক্ষ্য',
+  aboutHeroSubtitleEn: 'Building a principled, inspiring cultural home at Dinajpur Zilla School.',
+  aboutHeroSubtitleBn: 'দিনাজপুর জিলা স্কুলের শিক্ষার্থীদের সৃজনশীলতা, শৃঙ্খলা ও সৌহার্দ্যের সম্মিলিত প্রাঙ্গণ।',
+  storyHeadingEn: 'Our Story',
+  storyHeadingBn: 'আমাদের গল্প',
   storyBodyEn:
     'Born from the aspiration encapsulated in the Bengali word "অভিলাষ" (Avilash — aspiration and heartfelt dream), the club was envisioned to give students of Dinajpur Zilla School a structured, dignified home for cultural practice. Guided by our official Pocket Rulebook, every gathering values harmony, fairness, punctuality, and mutual encouragement.',
   storyBodyBn:
     '“অভিলাষ” শব্দের অর্থ গভীর ইচ্ছা, স্বপ্ন ও আকাঙ্ক্ষা। দিনাজপুর জিলা স্কুলের শিক্ষার্থীদের সুপ্ত সাংস্কৃতিক প্রতিভাকে একটি সুশৃঙ্খল, সৌহার্দ্যপূর্ণ ও মর্যাদাপূর্ণ প্রাতিষ্ঠানিক রূপ দেওয়ার লক্ষ্য নিয়েই অভিলাষের যাত্রা। আমাদের অফিসিয়াল রুলবুক অনুসারে প্রতিটি কার্যক্রমে শৃঙ্খলা, ন্যায়বিচার ও পারস্পরিক শ্রদ্ধা বজায় রাখা হয়।',
+  storyExtraEn:
+    'Avilash is grounded in patience, mutual encouragement, and democratic fairness. No unverified dates or fabricated milestones are published here—our story grows faithfully with every genuine rehearsal and student performance.',
+  storyExtraBn:
+    'অভিলাষ কোনো প্রতিযোগিতার দৌড় নয়—এটি একটি পরিবার, যেখানে নতুন ও অভিজ্ঞ শিক্ষার্থীরা একে অপরের কাছ থেকে শেখে এবং সম্মানজনক পরিবেশে নিজেদের সৃজনশীলতা বিকাশ করে।',
+  aboutImageUrl: CULTURAL_IMAGES.music,
+  visionHeadingEn: 'Our Vision',
+  visionHeadingBn: 'আমাদের লক্ষ্য (Vision)',
   visionEn:
     'To nurture thoughtful, confident, and culturally rooted young citizens who carry Bengali heritage and creative expression with grace and integrity.',
   visionBn:
     'বাঙালি সংস্কৃতি ও সৃজনশীল চেতনায় সমৃদ্ধ, আত্মবিশ্বাসী ও নৈতিকতাসম্পন্ন প্রজন্ম গড়ে তোলা যারা শিল্প ও শৃঙ্খলার মাধ্যমে সমাজে ইতিবাচক ভূমিকা রাখবে।',
+  missionHeadingEn: 'Our Mission',
+  missionHeadingBn: 'আমাদের উদ্দেশ্য (Mission)',
   missionEn:
     'To provide accessible training, fair auditions, collaborative stage opportunities, and supportive mentorship across six core cultural disciplines.',
   missionBn:
     'ছয়টি প্রধান সাংস্কৃতিক বিভাগে নিরপেক্ষ অডিশন, নিয়মিত অনুশীলন, দলগত মঞ্চ পরিবেশনা এবং সহমর্মী দিকনির্দেশনার মাধ্যমে প্রতিটি শিক্ষার্থীর প্রতিভার বিকাশ ঘটানো।',
+  objectivesHeadingEn: 'Our Core Objectives',
+  objectivesHeadingBn: 'আমাদের মূল উদ্দেশ্যসমূহ',
+  objectivesEn: [
+    'Encouraging genuine creativity and artistic curiosity among students.',
+    'Building confidence, clear communication, and dignified stage presence.',
+    'Promoting Bengali language, literature, folk heritage, and cultural traditions.',
+    'Developing practical acting, vocal, dance, recitation, and visual art skills.',
+    'Organizing respectful, well-disciplined school cultural programs.',
+    'Strengthening teamwork, ethical leadership, and mutual accountability.',
+    'Providing every interested student a fair, welcoming stage to shine.',
+  ].join('\n'),
+  objectivesBn: [
+    'শিক্ষার্থীদের মধ্যে প্রকৃত সৃজনশীলতা ও শৈল্পিক কৌতূহল উৎসাহিত করা।',
+    'আত্মবিশ্বাস, স্পষ্ট প্রকাশভঙ্গি ও মার্জিত মঞ্চ উপস্থাপনা গড়ে তোলা।',
+    'বাংলা ভাষা, সাহিত্য, লোক ঐতিহ্য ও সাংস্কৃতিক চেতনার প্রসার ঘটানো।',
+    'অভিনয়, সংগীত, নৃত্য, আবৃত্তি ও চারুকলার ব্যবহারিক দক্ষতা বিকাশ।',
+    'বিদ্যালয়ের সকল সাংস্কৃতিক অনুষ্ঠান সুশৃঙ্খল ও মর্যাদাপূর্ণভাবে আয়োজন।',
+    'দলগত সহযোগিতা, নৈতিক নেতৃত্ব ও পারস্পরিক জবাবদিহিতা নিশ্চিত করা।',
+    'প্রতিটি আগ্রহী শিক্ষার্থীকে নিজের প্রতিভা প্রকাশের নিরপেক্ষ সুযোগ দেওয়া।',
+  ].join('\n'),
+  whyHeadingEn: 'Why Avilash?',
+  whyHeadingBn: 'কেন অভিলাষ?',
+  whyBodyEn:
+    'Alongside strong academics, students flourish in a respectful space that develops empathy, poise, and creative expression. Guided by our official Rulebook, Avilash treats every member with equal dignity regardless of experience level.',
+  whyBodyBn:
+    'বিদ্যালয়ের পঠনপাঠনের পাশাপাশি প্রতিটি শিক্ষার্থীর মানসিক বিকাশ, আত্মবিশ্বাস ও সহমর্মিতার চর্চার জন্য একটি নিরাপদ ও শৃঙ্খলাবদ্ধ সাংস্কৃতিক পরিবেশ প্রয়োজন। অভিলাষ সেই দায়িত্ববোধ ও সৃজনশীলতার সেতুবন্ধন।',
+  journeyHeadingEn: 'Our Journey',
+  journeyHeadingBn: 'আমাদের যাত্রা',
+  journeyBodyEn:
+    'Avilash’s documented milestones are updated transparently by authorized club administrators as verified programs and records are confirmed—never fabricated.',
+  journeyBodyBn:
+    'আমাদের প্রতিটি অর্জন ও ঐতিহাসিক মাইলফলক কেবল যাচাইকৃত তথ্যের ভিত্তিতেই এখানে যুক্ত করা হবে। বর্তমানের প্রতিটি অনুশীলন ও অনুষ্ঠান অভিলাষের ভবিষ্যতের অধ্যায় রচনা করছে।',
+  // Pledge & CTA
   pledgeBn:
     '"আমরা একে অপরকে হারানোর জন্য নয়, একে অপরের প্রতিভাকে এগিয়ে নেওয়ার জন্য একসাথে কাজ করি।"',
   pledgeEn:
     '"We work together not to defeat one another, but to lift each other\'s talents forward."',
+  ctaKickerEn: 'Membership Admission',
+  ctaKickerBn: 'সদস্যপদ আবেদন',
   ctaHeadingEn: 'Your Talent Deserves a Stage.',
+  ctaHeadingBn: 'আপনার প্রতিভার জন্য একটি সম্মানজনক মঞ্চ',
   ctaSubtitleBn: 'অভিলাষের সঙ্গে নিজের প্রতিভাকে নতুনভাবে আবিষ্কার করো।',
+  ctaSubtitleEn: 'Discover your creative voice and grow with Avilash.',
+  ctaBtnEn: 'Apply for Membership',
+  ctaBtnBn: 'সদস্যপদের জন্য আবেদন করুন',
+  ctaBtnRoute: '/join',
+  // Contact & Social
   officialEmail: '',
   officialPhone: '',
   facebookUrl: '',
@@ -90,6 +185,8 @@ export const DEPARTMENTS: Department[] = [
     skillsEn: ['Stage confidence', 'Emotional expression', 'Team coordination', 'Script interpretation'],
     skillsBn: ['মঞ্চ আত্মবিশ্বাস', 'ভাবপ্রকাশ ও অভিব্যক্তি', 'দলগত সমন্বয়', 'সংলাপ ও চরিত্রায়ন'],
     imageUrl: CULTURAL_IMAGES.theatre,
+    orderIndex: 1,
+    published: true,
   },
   {
     id: 'dance',
@@ -107,6 +204,8 @@ export const DEPARTMENTS: Department[] = [
     skillsEn: ['Rhythmic precision', 'Physical grace & posture', 'Spatial awareness', 'Ensemble discipline'],
     skillsBn: ['তাল ও লয়বোধ', 'অঙ্গসৌষ্ঠব ও ভঙ্গিমা', 'মঞ্চস্থানের সঠিক ব্যবহার', 'দলগত শৃঙ্খলা'],
     imageUrl: CULTURAL_IMAGES.dance,
+    orderIndex: 2,
+    published: true,
   },
   {
     id: 'music',
@@ -124,6 +223,8 @@ export const DEPARTMENTS: Department[] = [
     skillsEn: ['Pitch & melody control', 'Rhythm & harmony', 'Choral synchronization', 'Performance composure'],
     skillsBn: ['সুর ও শ্রবণ দক্ষতা', 'তাল ও ছন্দবোধ', 'সমবেত সমন্বয়', 'মঞ্চের ধৈর্য ও আত্মবিশ্বাস'],
     imageUrl: CULTURAL_IMAGES.music,
+    orderIndex: 3,
+    published: true,
   },
   {
     id: 'recitation',
@@ -141,6 +242,8 @@ export const DEPARTMENTS: Department[] = [
     skillsEn: ['Clear diction', 'Breath & pace control', 'Literary interpretation', 'Expressive reading'],
     skillsBn: ['স্পষ্ট ও শুদ্ধ উচ্চারণ', 'শ্বাস ও গতির নিয়ন্ত্রণ', 'সাহিত্যের গভীর বোধ', 'ভাবপূর্ণ উপস্থাপন'],
     imageUrl: CULTURAL_IMAGES.recitation,
+    orderIndex: 4,
+    published: true,
   },
   {
     id: 'presentation-anchoring',
@@ -158,6 +261,8 @@ export const DEPARTMENTS: Department[] = [
     skillsEn: ['Public speaking poise', 'Articulate scripting', 'Spontaneous composure', 'Event leadership'],
     skillsBn: ['জনসমক্ষে বলার আত্মবিশ্বাস', 'সৃজনশীল লিখন দক্ষতা', 'তাৎক্ষণিক বুদ্ধিমত্তা', 'অনুষ্ঠান নেতৃত্ব'],
     imageUrl: CULTURAL_IMAGES.recitation,
+    orderIndex: 5,
+    published: true,
   },
   {
     id: 'creative-arts',
@@ -175,6 +280,8 @@ export const DEPARTMENTS: Department[] = [
     skillsEn: ['Visual composition', 'Color harmony', 'Craft & stage design', 'Editorial layout sense'],
     skillsBn: ['দৃশ্যমান বিন্যাস', 'রঙের সামঞ্জস্যবোধ', 'হস্তশিল্প ও মঞ্চনকশা', 'নান্দনিক নকশাবোধ'],
     imageUrl: CULTURAL_IMAGES.arts,
+    orderIndex: 6,
+    published: true,
   },
 ];
 
@@ -290,6 +397,51 @@ export const INITIAL_SAMPLE_GALLERY: Omit<GalleryItem, 'id'>[] = [
     mediaUrl: CULTURAL_IMAGES.arts,
     captionEn: 'Demonstration visual for the Creative Arts Department.',
     captionBn: 'চারুকলা ও সৃজনশীল শিল্প বিভাগের প্রতীকী ডেমো চিত্র।',
+    isSample: true,
+    published: true,
+  },
+];
+
+export const INITIAL_SAMPLE_GALLERY_ALBUMS: Omit<import('../types').GalleryAlbum, 'id'>[] = [
+  {
+    titleEn: 'Cultural Stage & Disciplines (Demo Album)',
+    titleBn: 'সাংস্কৃতিক মঞ্চ ও বিভাগসমূহ (ডেমো অ্যালবাম)',
+    descriptionEn:
+      'Starter multi-photo album demonstrating how event albums appear on the public Gallery page. Upload your real club photographs directly from Admin Panel → Gallery Albums.',
+    descriptionBn:
+      'একাধিক ছবির অ্যালবাম কীভাবে পাবলিক গ্যালারিতে দেখাবে তার নমুনা। অ্যাডমিন প্যানেল থেকে ক্লাবের প্রকৃত ছবি সরাসরি আপলোড করুন।',
+    category: 'Performances',
+    coverImageUrl: CULTURAL_IMAGES.hero,
+    photos: [
+      {
+        id: 'demo-p1',
+        url: CULTURAL_IMAGES.hero,
+        captionEn: 'Auditorium Stage Setup (Demo)',
+        captionBn: 'মঞ্চ আলোকসজ্জা (ডেমো)',
+        orderIndex: 1,
+      },
+      {
+        id: 'demo-p2',
+        url: CULTURAL_IMAGES.theatre,
+        captionEn: 'Theatre Rehearsal Space (Demo)',
+        captionBn: 'নাট্য মহড়ার মঞ্চ (ডেমো)',
+        orderIndex: 2,
+      },
+      {
+        id: 'demo-p3',
+        url: CULTURAL_IMAGES.dance,
+        captionEn: 'Classical Dance Elements (Demo)',
+        captionBn: 'নৃত্যশিল্পের উপকরণ (ডেমো)',
+        orderIndex: 3,
+      },
+      {
+        id: 'demo-p4',
+        url: CULTURAL_IMAGES.music,
+        captionEn: 'Harmonium & Tabla (Demo)',
+        captionBn: 'হারমোনিয়াম ও তবলা (ডেমো)',
+        orderIndex: 4,
+      },
+    ],
     isSample: true,
     published: true,
   },
