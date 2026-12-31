@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DEPARTMENTS } from '../data/seedData';
@@ -16,6 +17,20 @@ interface SearchResult {
 export function SearchModal() {
   const { searchOpen, setSearchOpen, navigate, events, articles, notices, achievements, lang } = useApp();
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (!searchOpen || typeof document === 'undefined') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSearchOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [searchOpen, setSearchOpen]);
 
   const results = useMemo<SearchResult[]>(() => {
     const q = query.trim().toLowerCase();
@@ -118,16 +133,19 @@ export function SearchModal() {
     return items.slice(0, 12);
   }, [query, events, articles, notices, achievements, lang]);
 
-  if (!searchOpen) return null;
+  if (!searchOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-[#202020]/65 backdrop-blur-sm flex items-start justify-center pt-20 px-4"
+      className="app-modal-backdrop fixed inset-0 z-[1000] bg-[#1E0A12]/70 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-20 px-3 sm:px-4"
       role="dialog"
       aria-modal="true"
       aria-label="Search Avilash"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setSearchOpen(false);
+      }}
     >
-      <div className="w-full max-w-2xl bg-[#FCF9F2] border border-[#7B1E13]/40 shadow-2xl rounded-lg overflow-hidden">
+      <div className="w-full max-w-2xl max-h-[calc(100dvh-88px)] flex flex-col bg-[#FCF9F2] border border-[#7B1E13]/45 shadow-2xl rounded-lg overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#7B1E13]/20 bg-[#F8F3E9]">
           <Search className="w-5 h-5 text-[#641E32] shrink-0" />
           <input
@@ -187,6 +205,7 @@ export function SearchModal() {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

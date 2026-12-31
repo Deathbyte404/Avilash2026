@@ -78,6 +78,59 @@
   outline-offset: 2px;
 }
 
+/* Global portal modal layout — immune to parent stacking contexts and mobile chrome height */
+.app-modal-backdrop {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  overscroll-behavior: contain;
+}
+
+.app-modal-panel {
+  box-sizing: border-box;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+
+@media (min-width: 640px) {
+  .app-modal-panel {
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+  }
+}
+
+.app-modal-body {
+  box-sizing: border-box;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.app-modal-body input[type="text"],
+.app-modal-body input[type="email"],
+.app-modal-body input[type="number"],
+.app-modal-body input[type="password"],
+.app-modal-body input[type="url"],
+.app-modal-body select,
+.app-modal-body textarea {
+  background-color: #ffffff;
+  color: #202020;
+  border-color: rgba(123, 30, 19, 0.35);
+}
+
+.app-modal-body input::placeholder,
+.app-modal-body textarea::placeholder {
+  color: rgba(90, 74, 66, 0.68);
+}
+
+.app-modal-body input:focus,
+.app-modal-body select:focus,
+.app-modal-body textarea:focus {
+  border-color: #641e32;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(198, 161, 91, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -90,3 +143,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

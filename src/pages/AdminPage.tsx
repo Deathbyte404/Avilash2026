@@ -20,7 +20,6 @@ import {
   Trash2,
   UserCheck,
   Users,
-  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CULTURAL_IMAGES, DEPARTMENTS } from '../data/seedData';
@@ -42,6 +41,7 @@ import {
 } from '../lib/firestoreService';
 import { ALLOWED_CLASSES, authEmailToAdminId, formatErrorForUser } from '../utils/validation';
 import { AvilashCircularLogo } from '../components/HeritageOrnament';
+import { AppModal } from '../components/ui/AppModal';
 import { AdminApplicationsTab } from '../components/admin/AdminApplicationsTab';
 import { AdminContentCrudTab } from '../components/admin/AdminContentCrudTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
@@ -740,6 +740,7 @@ export function AdminPage() {
           {tab === 'articles' ? (
             <AdminContentCrudTab
               title="Articles Management"
+              entitySingular="Article"
               collectionName="articles"
               items={articles as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
@@ -796,6 +797,7 @@ export function AdminPage() {
           {tab === 'events' ? (
             <AdminContentCrudTab
               title="Events Management"
+              entitySingular="Event"
               collectionName="events"
               items={events as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
@@ -846,6 +848,7 @@ export function AdminPage() {
           {tab === 'gallery' ? (
             <AdminContentCrudTab
               title="Gallery Management"
+              entitySingular="Gallery Item"
               collectionName="gallery"
               items={gallery as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
@@ -891,6 +894,7 @@ export function AdminPage() {
           {tab === 'notices' ? (
             <AdminContentCrudTab
               title="Notice Board Management"
+              entitySingular="Notice"
               collectionName="notices"
               items={notices as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
@@ -931,6 +935,7 @@ export function AdminPage() {
           {tab === 'team' ? (
             <AdminContentCrudTab
               title="Team & Advisors Management"
+              entitySingular="Team Member"
               collectionName="team"
               items={team as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
@@ -975,6 +980,7 @@ export function AdminPage() {
           {tab === 'achievements' ? (
             <AdminContentCrudTab
               title="Achievements Management"
+              entitySingular="Achievement"
               collectionName="achievements"
               items={achievements as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
@@ -1222,148 +1228,139 @@ export function AdminPage() {
         </main>
       </div>
 
-      {/* Member Edit Modal */}
-      {editingMember ? (
-        <div
-          className="fixed inset-0 z-50 bg-[#202020]/65 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Edit Member ${editingMember.fullName}`}
-        >
-          <div className="bg-[#FCF9F2] border border-[#7B1E13]/40 rounded-md max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="px-6 py-4 bg-[#641E32] text-[#F8F3E9] flex items-center justify-between">
-              <h3 className="text-lg font-serif-display font-semibold">Edit Member Profile</h3>
-              <button
-                type="button"
-                onClick={() => setEditingMember(null)}
-                aria-label="Close modal"
-                className="p-1.5 hover:bg-white/10 rounded cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveMember} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                  Full Name *
-                </label>
-                <input
-                  required
-                  maxLength={120}
-                  value={memberDraft.fullName}
-                  onChange={(e) => setMemberDraft((p) => ({ ...p, fullName: e.target.value }))}
-                  className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">Class</label>
-                  <select
-                    value={memberDraft.studentClass}
-                    onChange={(e) => setMemberDraft((p) => ({ ...p, studentClass: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                  >
-                    {ALLOWED_CLASSES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">Section</label>
-                  <input
-                    maxLength={20}
-                    value={memberDraft.section}
-                    onChange={(e) => setMemberDraft((p) => ({ ...p, section: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                    Department
-                  </label>
-                  <select
-                    value={memberDraft.department}
-                    onChange={(e) => setMemberDraft((p) => ({ ...p, department: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                  >
-                    {DEPT_NAMES.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                    Joined Date Label
-                  </label>
-                  <input
-                    maxLength={60}
-                    value={memberDraft.joinedLabel}
-                    onChange={(e) => setMemberDraft((p) => ({ ...p, joinedLabel: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">
-                    Contact Number
-                  </label>
-                  <input
-                    maxLength={24}
-                    value={memberDraft.contactNumber}
-                    onChange={(e) =>
-                      setMemberDraft((p) => ({ ...p, contactNumber: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#3D1425] mb-1">Email</label>
-                  <input
-                    type="email"
-                    maxLength={180}
-                    value={memberDraft.email}
-                    onChange={(e) => setMemberDraft((p) => ({ ...p, email: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-white border border-[#7B1E13]/25 rounded-md"
-                  />
-                </div>
-              </div>
-              <label className="flex items-center gap-2 text-sm text-[#202020] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={memberDraft.active}
-                  onChange={(e) => setMemberDraft((p) => ({ ...p, active: e.target.checked }))}
-                  className="accent-[#641E32]"
-                />
-                <span>Active Club Member</span>
-              </label>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#7B1E13]/15">
-                <button
-                  type="button"
-                  onClick={() => setEditingMember(null)}
-                  className="px-4 py-2 text-xs font-medium border border-[#7B1E13]/25 rounded-md cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingMember}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] disabled:opacity-60 rounded-md cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  {savingMember ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
+      {/* Member Edit Modal (Portal-mounted, fixed Header/Footer, scrollable Body) */}
+      <AppModal
+        open={Boolean(editingMember)}
+        onClose={() => setEditingMember(null)}
+        size="md"
+        subtitle={editingMember ? `Roll ${editingMember.studentId}` : undefined}
+        title="Edit Member Profile"
+        closeOnBackdrop={!savingMember}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingMember(null)}
+              disabled={savingMember}
+              className="px-4 py-2 text-xs font-medium bg-white text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#FCF9F2] rounded-md cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="edit-member-form"
+              disabled={savingMember}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] disabled:opacity-60 rounded-md cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savingMember ? 'Saving...' : 'Save Changes'}
+            </button>
           </div>
-        </div>
-      ) : null}
+        }
+      >
+        <form id="edit-member-form" onSubmit={handleSaveMember} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+              Full Name <span className="text-[#7B1E13]">*</span>
+            </label>
+            <input
+              required
+              maxLength={120}
+              value={memberDraft.fullName}
+              onChange={(e) => setMemberDraft((p) => ({ ...p, fullName: e.target.value }))}
+              className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#3D1425] mb-1">Class</label>
+              <select
+                value={memberDraft.studentClass}
+                onChange={(e) => setMemberDraft((p) => ({ ...p, studentClass: e.target.value }))}
+                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+              >
+                {ALLOWED_CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#3D1425] mb-1">Section</label>
+              <input
+                maxLength={20}
+                value={memberDraft.section}
+                onChange={(e) => setMemberDraft((p) => ({ ...p, section: e.target.value }))}
+                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                Department
+              </label>
+              <select
+                value={memberDraft.department}
+                onChange={(e) => setMemberDraft((p) => ({ ...p, department: e.target.value }))}
+                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+              >
+                {DEPT_NAMES.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                Joined Date Label
+              </label>
+              <input
+                maxLength={60}
+                value={memberDraft.joinedLabel}
+                onChange={(e) => setMemberDraft((p) => ({ ...p, joinedLabel: e.target.value }))}
+                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#3D1425] mb-1">
+                Contact Number
+              </label>
+              <input
+                maxLength={24}
+                value={memberDraft.contactNumber}
+                onChange={(e) =>
+                  setMemberDraft((p) => ({ ...p, contactNumber: e.target.value }))
+                }
+                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#3D1425] mb-1">Email</label>
+              <input
+                type="email"
+                maxLength={180}
+                value={memberDraft.email}
+                onChange={(e) => setMemberDraft((p) => ({ ...p, email: e.target.value }))}
+                className="w-full px-3 py-2 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md"
+              />
+            </div>
+          </div>
+          <label className="flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-[#202020] bg-[#F8F3E9] border border-[#7B1E13]/20 rounded-md cursor-pointer">
+            <input
+              type="checkbox"
+              checked={memberDraft.active}
+              onChange={(e) => setMemberDraft((p) => ({ ...p, active: e.target.checked }))}
+              className="w-4 h-4 accent-[#641E32]"
+            />
+            <span>Active Club Member</span>
+          </label>
+        </form>
+      </AppModal>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Calendar, User, X } from 'lucide-react';
+import { BookOpen, Calendar, User } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
+import { AppModal } from '../components/ui/AppModal';
 import type { ArticleCategory, ArticleItem } from '../types';
 
 const ARTICLE_CATEGORIES: ('All' | ArticleCategory)[] = [
@@ -127,40 +128,38 @@ export function ArticlesPage() {
         )}
       </section>
 
-      {/* Reader Modal */}
-      {activeArticle ? (
-        <div
-          className="fixed inset-0 z-50 bg-[#202020]/70 backdrop-blur-sm flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeArticle.titleEn}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveArticle(null);
-          }}
-        >
-          <div className="bg-[#FCF9F2] border border-[#7B1E13]/40 rounded-md max-w-3xl w-full max-h-[88vh] overflow-y-auto shadow-2xl">
-            <div className="sticky top-0 z-10 px-6 py-4 bg-[#641E32] text-[#F8F3E9] flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-[11px] text-[#E7CD91]">
-                  {activeArticle.category} · {activeArticle.dateLabel} · {activeArticle.author}
-                </p>
-                <h3
-                  className={`text-lg font-semibold truncate ${
-                    lang === 'bn' ? 'font-bengali-serif' : 'font-serif-display'
-                  }`}
-                >
-                  {lang === 'bn' ? activeArticle.titleBn : activeArticle.titleEn}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveArticle(null)}
-                aria-label="Close article"
-                className="p-1.5 hover:bg-white/15 rounded cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Reader Modal (Portal-mounted, fixed Header/Footer, scrollable Body) */}
+      <AppModal
+        open={Boolean(activeArticle)}
+        onClose={() => setActiveArticle(null)}
+        size="xl"
+        subtitle={
+          activeArticle
+            ? `${activeArticle.category} · ${activeArticle.dateLabel} · ${activeArticle.author}`
+            : undefined
+        }
+        title={
+          activeArticle
+            ? lang === 'bn'
+              ? activeArticle.titleBn
+              : activeArticle.titleEn
+            : 'Article'
+        }
+        bodyClassName="p-0"
+        footer={
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setActiveArticle(null)}
+              className="px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
+            >
+              {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
+            </button>
+          </div>
+        }
+      >
+        {activeArticle ? (
+          <div>
             {activeArticle.imageUrl ? (
               <div className="aspect-[16/8] w-full bg-[#3D1425] overflow-hidden">
                 <SafeImage
@@ -171,7 +170,7 @@ export function ArticlesPage() {
                 />
               </div>
             ) : null}
-            <div className="p-6 sm:p-8 space-y-4">
+            <div className="p-5 sm:p-8 space-y-4">
               <p className="text-sm font-medium text-[#641E32] leading-relaxed border-l-2 border-[#C6A15B] pl-4">
                 {lang === 'bn' ? activeArticle.summaryBn : activeArticle.summaryEn}
               </p>
@@ -180,8 +179,8 @@ export function ArticlesPage() {
               </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </AppModal>
     </div>
   );
 }

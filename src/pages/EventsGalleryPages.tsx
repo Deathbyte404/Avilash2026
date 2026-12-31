@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, MapPin, Play, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
@@ -171,8 +172,13 @@ export function GalleryPage() {
         );
       }
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [lightboxIndex, filtered.length]);
 
   return (
@@ -256,10 +262,11 @@ export function GalleryPage() {
         )}
       </div>
 
-      {/* Fullscreen Lightbox */}
-      {currentItem && lightboxIndex !== null ? (
+      {/* Fullscreen Lightbox (Portal-mounted above Navbar stacking context) */}
+      {currentItem && lightboxIndex !== null && typeof document !== 'undefined'
+        ? createPortal(
         <div
-          className="fixed inset-0 z-50 bg-[#14070C]/95 flex flex-col items-center justify-center p-4 sm:p-8"
+          className="app-modal-backdrop fixed inset-0 z-[1000] bg-[#14070C]/95 flex flex-col items-center justify-center p-4 sm:p-8"
           role="dialog"
           aria-modal="true"
           aria-label="Gallery Lightbox"
@@ -327,7 +334,8 @@ export function GalleryPage() {
               </p>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </div>
   );
