@@ -20,10 +20,17 @@ import {
   SafeImage,
 } from '../components/HeritageOrnament';
 import { mergeDisplayImages } from '../utils/imageUrls';
+import { TeamMemberModal } from '../components/TeamMemberModal';
 import type { NoticeCategory, TeamGroup } from '../types';
 
 export function TeamPage() {
   const { lang, team } = useApp();
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+
+  // Derive live record from `team` so Admin Panel updates appear automatically even if open.
+  const selectedMember = selectedMemberId
+    ? team.find((m) => m.id === selectedMemberId) ?? null
+    : null;
 
   const sections: { key: TeamGroup; titleEn: string; titleBn: string }[] = [
     { key: 'Authority', titleEn: 'School Authority', titleBn: 'বিদ্যালয় কর্তৃপক্ষ' },
@@ -73,18 +80,28 @@ export function TeamPage() {
                 {members.map((m) => (
                   <article
                     key={m.id}
-                    className="border border-[#7B1E13]/20 bg-[#F8F3E9]/70 p-5 rounded-sm flex flex-col"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedMemberId(m.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedMemberId(m.id);
+                      }
+                    }}
+                    aria-label={`${lang === 'bn' ? 'প্রোফাইল দেখুন:' : 'View profile:'} ${lang === 'bn' ? m.nameBn || m.nameEn : m.nameEn || m.nameBn}`}
+                    className="group border border-[#7B1E13]/20 hover:border-[#641E32] hover:shadow-md bg-[#F8F3E9]/70 hover:bg-[#FCF9F2] p-5 rounded-sm flex flex-col cursor-pointer transition-all focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
                   >
                     <div className="flex items-center gap-3.5 mb-4">
                       {m.photoUrl ? (
                         <SafeImage
                           src={m.photoUrl}
                           alt={m.nameEn}
-                          className="w-14 h-14 rounded-full object-cover border border-[#C6A15B]/60 shrink-0"
+                          className="w-14 h-14 rounded-full object-cover object-top border border-[#C6A15B]/60 group-hover:border-[#641E32] shrink-0 transition-colors"
                           fallbackTitle={m.roleEn}
                         />
                       ) : (
-                        <div className="w-14 h-14 rounded-full bg-[#641E32]/10 border border-[#7B1E13]/25 flex items-center justify-center shrink-0">
+                        <div className="w-14 h-14 rounded-full bg-[#641E32]/10 border border-[#7B1E13]/25 group-hover:border-[#641E32] flex items-center justify-center shrink-0 transition-colors">
                           <UserCircle2 className="w-8 h-8 text-[#641E32]/65" />
                         </div>
                       )}
@@ -92,7 +109,7 @@ export function TeamPage() {
                         <p className="text-xs font-medium text-[#7B1E13]">
                           {lang === 'bn' ? m.roleBn : m.roleEn}
                         </p>
-                        <h3 className="text-sm font-serif-display font-semibold text-[#202020] leading-snug">
+                        <h3 className="text-sm font-serif-display font-semibold text-[#202020] group-hover:text-[#641E32] leading-snug transition-colors">
                           {lang === 'bn' ? m.nameBn : m.nameEn}
                         </h3>
                       </div>
@@ -100,7 +117,7 @@ export function TeamPage() {
                     {m.department ? (
                       <p className="text-xs text-[#5A4A42] mb-2">{m.department}</p>
                     ) : null}
-                    <p className="text-xs text-[#4A3B35] leading-relaxed flex-1">
+                    <p className="text-xs text-[#4A3B35] leading-relaxed line-clamp-3 flex-1">
                       {lang === 'bn' ? m.bioBn : m.bioEn}
                     </p>
                     {(() => {
@@ -110,7 +127,7 @@ export function TeamPage() {
                       if (extra.length === 0) return null;
                       return (
                         <div className="mt-3 pt-3 border-t border-[#7B1E13]/15 grid grid-cols-3 gap-1.5">
-                          {extra.map((img, i) => (
+                          {extra.slice(0, 3).map((img, i) => (
                             <figure
                               key={`${m.id}-extra-${i}`}
                               className="aspect-square overflow-hidden rounded-sm border border-[#7B1E13]/20 bg-[#3D1425]"
@@ -127,6 +144,9 @@ export function TeamPage() {
                         </div>
                       );
                     })()}
+                    <p className="mt-3.5 pt-2.5 border-t border-[#7B1E13]/12 text-[11px] font-semibold text-[#641E32] group-hover:underline underline-offset-4">
+                      {lang === 'bn' ? 'বিস্তারিত প্রোফাইল দেখুন →' : 'View Full Profile →'}
+                    </p>
                   </article>
                 ))}
               </div>
@@ -134,6 +154,12 @@ export function TeamPage() {
           );
         })}
       </div>
+
+      <TeamMemberModal
+        member={selectedMember}
+        lang={lang}
+        onClose={() => setSelectedMemberId(null)}
+      />
     </div>
   );
 }
