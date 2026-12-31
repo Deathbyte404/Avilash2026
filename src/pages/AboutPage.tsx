@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CULTURAL_IMAGES } from '../data/seedData';
 import { parseLinesList } from '../utils/validation';
+import { mergeDisplayImages } from '../utils/imageUrls';
 import {
   PageHeroBanner,
   RulebookChapterHeader,
@@ -64,6 +65,44 @@ export function AboutPage() {
             />
           </div>
         </section>
+
+        {/* Additional About Gallery Images */}
+        {(() => {
+          const extraAboutImages = mergeDisplayImages(
+            siteContent.aboutImageUrl || CULTURAL_IMAGES.music,
+            siteContent.aboutImages
+          ).slice(1);
+          if (extraAboutImages.length === 0) return null;
+          return (
+            <section className="space-y-4">
+              <h2 className="text-xl sm:text-2xl font-serif-display font-semibold text-[#3D1425]">
+                {lang === 'bn' ? 'আমাদের ঝলক ও স্মৃতি' : 'Moments from Avilash'}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {extraAboutImages.map((img, i) => (
+                  <figure
+                    key={`about-gal-${i}`}
+                    className="bg-[#FCF9F2] border border-[#7B1E13]/25 rounded-sm overflow-hidden"
+                  >
+                    <div className="aspect-[4/3] bg-[#3D1425] overflow-hidden">
+                      <SafeImage
+                        src={img.url}
+                        alt={img.caption || `Avilash moment ${i + 1}`}
+                        className="w-full h-full object-cover"
+                        fallbackTitle=""
+                      />
+                    </div>
+                    {img.caption ? (
+                      <figcaption className="px-3.5 py-2.5 text-xs text-[#4A3B35]">
+                        {img.caption}
+                      </figcaption>
+                    ) : null}
+                  </figure>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Vision & Mission */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-6">

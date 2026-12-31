@@ -15,12 +15,20 @@ import {
   togglePublishedAdmin,
   upsertAdminDoc,
 } from '../../lib/firestoreService';
+import {
+  buildGalleryAlbumPhotosPayload,
+  createEmptyImageUrlEntry,
+  findInvalidImageUrlError,
+  MAX_ALBUM_IMAGES,
+  validateImageUrlValue,
+  type ImageUrlEntry,
+} from '../../utils/imageUrls';
 import { formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
-import { ImageUploadField } from './ImageUploadField';
-import { MultiImageUploadField, type MultiUploadImageItem } from './MultiImageUploadField';
-import type { GalleryAlbum, GalleryAlbumPhoto, GalleryCategory } from '../../types';
+import { ImageUrlField } from './ImageUrlField';
+import { MultiImageUrlField } from './MultiImageUrlField';
+import type { GalleryAlbum, GalleryCategory } from '../../types';
 
 const GALLERY_CATEGORIES: GalleryCategory[] = [
   'Performances',
@@ -38,7 +46,7 @@ interface AlbumDraft {
   descriptionBn: string;
   category: GalleryCategory;
   coverImageUrl: string;
-  photos: MultiUploadImageItem[];
+  photos: ImageUrlEntry[];
   isSample: boolean;
   published: boolean;
 }
@@ -75,6 +83,10 @@ export function AdminGalleryAlbumsTab({
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
+  const closeModal = () => {
+    setModalOpen(false);
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return albums.filter((alb) => {
@@ -89,7 +101,10 @@ export function AdminGalleryAlbumsTab({
 
   const openCreate = () => {
     setEditingId(null);
-    setDraft({ ...EMPTY_ALBUM, photos: [] });
+    setDraft({
+      ...EMPTY_ALBUM,
+      photos: [createEmptyImageUrlEntry('photo')],
+    });
     setFormError(null);
     setModalOpen(true);
   };
@@ -106,10 +121,8 @@ export function AdminGalleryAlbumsTab({
       photos: (alb.photos || []).map((p, idx) => ({
         id: p.id || `photo-${idx}`,
         url: p.url,
-        storagePath: p.storagePath,
         captionEn: p.captionEn || '',
         captionBn: p.captionBn || '',
-        orderIndex: p.orderIndex ?? idx + 1,
       })),
       isSample: Boolean(alb.isSample),
       published: Boolean(alb.published),
@@ -131,21 +144,19 @@ export function AdminGalleryAlbumsTab({
       return;
     }
 
-    const photos: GalleryAlbumPhoto[] = draft.photos
-      .filter((p) => p.url && p.url.trim())
-      .slice(0, 60)
-      .map((p, idx) => {
-        const entry: GalleryAlbumPhoto = {
-          id: p.id || `p-${Date.now()}-${idx}`,
-          url: p.url.trim(),
-          captionEn: (p.captionEn || '').trim().slice(0, 200),
-          captionBn: (p.captionBn || '').trim().slice(0, 240),
-          orderIndex: idx + 1,
-        };
-        if (p.storagePath) entry.storagePath = p.storagePath;
-        return entry;
-      });
+    const photoUrlErr = findInvalidImageUrlError(draft.photos, 'Album Photos');
+    if (photoUrlErr) {
+      setFormError(photoUrlErr);
+      return;
+    }
 
+    const coverCheck = validateImageUrlValue(draft.coverImageUrl);
+    if (!coverCheck.valid) {
+      setFormError(`Album Cover Image: ${coverCheck.error}`);
+      return;
+    }
+
+    const photos = buildGalleryAlbumPhotosPayload(draft.photos, MAX_ALBUM_IMAGES);
     const coverImageUrl = draft.coverImageUrl.trim() || photos[0]?.url || '';
     const published = overridePublished !== undefined ? overridePublished : draft.published;
 
@@ -217,7 +228,7 @@ export function AdminGalleryAlbumsTab({
             </h2>
             <p className="text-xs text-[#5A4A42]">
               {albums.length} album(s) ·{' '}
-              {albums.reduce((acc, a) => acc + (a.photos?.length || 0), 0)} total uploaded photo(s)
+              {albums.reduce((acc, a) => acc + (a.photos?.length || 0), 0)} total image URL(s)
             </p>
           </div>
           <button
@@ -259,7 +270,7 @@ export function AdminGalleryAlbumsTab({
           <Images className="w-8 h-8 text-[#7B1E13]/70 mx-auto mb-2" />
           <p className="text-sm text-[#5A4A42]">
             {albums.length === 0
-              ? 'No photo albums yet. Click "Create New Album" to upload multiple photos directly from your device.'
+              ? 'No photo albums yet. Click "Create New Album" to add multiple image URLs with live previews.'
               : 'No albums match your filter.'}
           </p>
         </div>
@@ -380,7 +391,7 @@ export function AdminGalleryAlbumsTab({
       {/* Create / Edit Album Modal */}
       <AppModal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
         size="xl"
         subtitle="Gallery Albums & Photos"
         title={editingId ? 'Edit Album & Manage Photos' : 'Create New Photo Album'}
@@ -399,7 +410,7 @@ export function AdminGalleryAlbumsTab({
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setModalOpen(false)}
+                onClick={closeModal}
                 className="px-3 py-2 text-xs font-medium bg-white text-[#3D1425] border border-[#7B1E13]/30 rounded-md cursor-pointer"
               >
                 Cancel
@@ -551,30 +562,28 @@ export function AdminGalleryAlbumsTab({
             </div>
           </div>
 
-          {/* Direct Multiple Image Upload */}
+          {/* Multiple Image URLs */}
           <div className="pt-2 border-t border-[#7B1E13]/15">
-            <MultiImageUploadField
-              label="Album Photographs (Upload Multiple Simultaneously)"
-              folder="gallery"
+            <MultiImageUrlField
+              label="Album Photographs (Multiple Image URLs)"
               bilingualCaptions
-              maxImages={60}
+              maxImages={MAX_ALBUM_IMAGES}
               value={draft.photos}
               onChange={(photos) =>
                 setDraft((prev) => ({
                   ...prev,
                   photos,
-                  coverImageUrl: prev.coverImageUrl || photos[0]?.url || '',
+                  coverImageUrl: prev.coverImageUrl || photos.find((p) => p.url.trim())?.url || '',
                 }))
               }
-              helperText="Drag & drop or browse multiple JPG/PNG/WEBP photos. Reorder with arrow buttons, add bilingual captions, or remove any photo anytime."
+              helperText="Paste direct image URLs (https://...), preview each photo, reorder with Up/Down buttons, or click + Add a New Image to add more."
             />
           </div>
 
-          {/* Optional Cover Image Override */}
+          {/* Optional Cover Image URL Override */}
           <div className="pt-2 border-t border-[#7B1E13]/15">
-            <ImageUploadField
-              label="Album Cover Image (Optional — defaults to first uploaded photo)"
-              folder="gallery"
+            <ImageUrlField
+              label="Album Cover Image URL (Optional — defaults to first album image)"
               showPresets={false}
               value={draft.coverImageUrl}
               onChange={(url) => setDraft((prev) => ({ ...prev, coverImageUrl: url }))}

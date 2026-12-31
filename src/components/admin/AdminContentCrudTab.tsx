@@ -1,12 +1,18 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Save, Search, Send, Trash2 } from 'lucide-react';
 import { deleteAdminDoc, togglePublishedAdmin, upsertAdminDoc } from '../../lib/firestoreService';
-import type { StorageFolder } from '../../lib/storageService';
-import { formatErrorForUser, formatLinesList, isValidSafeUrl, parseLinesList } from '../../utils/validation';
+import {
+  buildMediaImageListPayload,
+  findInvalidImageUrlError,
+  normalizeImageUrlEntries,
+  validateImageUrlValue,
+  type ImageUrlEntry,
+} from '../../utils/imageUrls';
+import { formatErrorForUser, formatLinesList, parseLinesList } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
-import { ImageUploadField } from './ImageUploadField';
-import { MultiImageUploadField, type MultiUploadImageItem } from './MultiImageUploadField';
+import { ImageUrlField } from './ImageUrlField';
+import { MultiImageUrlField } from './MultiImageUrlField';
 
 export interface CrudField {
   key: string;
@@ -16,7 +22,6 @@ export interface CrudField {
   required?: boolean;
   maxLength?: number;
   rows?: number;
-  folder?: StorageFolder;
   helperText?: string;
 }
 
@@ -24,7 +29,6 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   title,
   entitySingular = 'Entry',
   collectionName,
-  storageFolder = 'events',
   items,
   fields,
   defaults,
@@ -35,7 +39,6 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   title: string;
   entitySingular?: string;
   collectionName: string;
-  storageFolder?: StorageFolder;
   items: T[];
   fields: CrudField[];
   defaults: Record<string, unknown>;
@@ -53,6 +56,10 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const closeModal = () => {
+    setModalOpen(false);
+  };
 
   const editingItem = useMemo(
     () => (editingId ? items.find((i) => i.id === editingId) ?? null : null),
@@ -97,13 +104,8 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
       if (item[f.key] !== undefined) {
         if (f.type === 'stringList') {
           next[f.key] = formatLinesList(item[f.key]);
-        } else if (f.type === 'multiImage' && Array.isArray(item[f.key])) {
-          next[f.key] = (item[f.key] as Array<Record<string, unknown>>).map((img, i) => ({
-            id: String(img.id || `img-${i}-${Date.now()}`),
-            url: String(img.url || ''),
-            storagePath: img.storagePath ? String(img.storagePath) : undefined,
-            caption: String(img.caption || ''),
-          }));
+        } else if (f.type === 'multiImage') {
+          next[f.key] = normalizeImageUrlEntries(item[f.key]);
         } else {
           next[f.key] = item[f.key];
         }
@@ -123,10 +125,12 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
 
     for (const f of fields) {
       const val = working[f.key];
-      if ((f.type === 'image' || f.type === 'file') && typeof val === 'string' && !isValidSafeUrl(val)) {
-        const msg = `Invalid file URL detected for "${f.label}". Please upload the file again.`;
-        setFormError(msg);
-        return;
+      if ((f.type === 'image' || f.type === 'file') && typeof val === 'string') {
+        const check = validateImageUrlValue(val);
+        if (!check.valid) {
+          setFormError(`"${f.label}": ${check.error}`);
+          return;
+        }
       }
       if (f.type === 'stringList') {
         const arr = parseLinesList(val);
@@ -137,6 +141,12 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         continue;
       }
       if (f.type === 'multiImage') {
+        const list = normalizeImageUrlEntries(val);
+        const urlErr = findInvalidImageUrlError(list, f.label);
+        if (urlErr) {
+          setFormError(urlErr);
+          return;
+        }
         continue;
       }
       if (f.required && (val === undefined || val === null || String(val).trim() === '')) {
@@ -157,18 +167,8 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         } else if (f.type === 'stringList') {
           payload[f.key] = parseLinesList(working[f.key]);
         } else if (f.type === 'multiImage') {
-          const rawList = Array.isArray(working[f.key]) ? (working[f.key] as MultiUploadImageItem[]) : [];
-          payload[f.key] = rawList
-            .filter((it) => it && typeof it.url === 'string' && it.url.trim())
-            .slice(0, 30)
-            .map((it) => {
-              const out: Record<string, string> = {
-                url: it.url.trim(),
-                caption: (it.caption || '').trim().slice(0, 200),
-              };
-              if (it.storagePath) out.storagePath = it.storagePath;
-              return out;
-            });
+          const list = normalizeImageUrlEntries(working[f.key]);
+          payload[f.key] = buildMediaImageListPayload(list, 30);
         } else {
           payload[f.key] = String(working[f.key] ?? '').trim();
         }
@@ -415,7 +415,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
       {/* Create / Edit Modal */}
       <AppModal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
         size="lg"
         subtitle={title}
         title={editingId ? `Edit ${entitySingular}` : `Create New ${entitySingular}`}
@@ -433,7 +433,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
               </button>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeModal}
                 disabled={saving}
                 className="px-3 py-2 text-xs font-medium bg-white text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#FCF9F2] disabled:opacity-50 rounded-md cursor-pointer"
               >
@@ -530,10 +530,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                       <span>{f.label}</span>
                     </label>
                   ) : f.type === 'image' ? (
-                    <ImageUploadField
+                    <ImageUrlField
                       label={f.label}
                       value={String(formState[f.key] ?? '')}
-                      folder={f.folder || storageFolder}
                       required={f.required}
                       helperText={f.helperText}
                       onChange={(url) =>
@@ -541,35 +540,23 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                       }
                     />
                   ) : f.type === 'file' ? (
-                    <ImageUploadField
+                    <ImageUrlField
                       label={f.label}
                       value={String(formState[f.key] ?? '')}
-                      folder={f.folder || storageFolder}
                       allowPdf
                       showPresets={false}
                       required={f.required}
                       helperText={f.helperText}
-                      onChange={(url, meta) =>
-                        setFormState((prev) => ({
-                          ...prev,
-                          [f.key]: url,
-                          ...(meta?.fileName && !String(prev.attachmentLabel ?? '').trim()
-                            ? { attachmentLabel: meta.fileName }
-                            : {}),
-                        }))
+                      onChange={(url) =>
+                        setFormState((prev) => ({ ...prev, [f.key]: url }))
                       }
                     />
                   ) : f.type === 'multiImage' ? (
-                    <MultiImageUploadField
+                    <MultiImageUrlField
                       label={f.label}
-                      value={
-                        Array.isArray(formState[f.key])
-                          ? (formState[f.key] as MultiUploadImageItem[])
-                          : []
-                      }
-                      folder={f.folder || storageFolder}
+                      value={normalizeImageUrlEntries(formState[f.key])}
                       helperText={f.helperText}
-                      onChange={(nextList) =>
+                      onChange={(nextList: ImageUrlEntry[]) =>
                         setFormState((prev) => ({ ...prev, [f.key]: nextList }))
                       }
                     />

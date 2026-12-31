@@ -6,6 +6,7 @@ import {
   RulebookChapterHeader,
   SafeImage,
 } from '../components/HeritageOrnament';
+import { mergeDisplayImages } from '../utils/imageUrls';
 
 export function ActivitiesPage() {
   const { lang, navigate, departments } = useApp();
@@ -141,13 +142,37 @@ export function DepartmentsPage() {
                   }`}
                 />
                 <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-                  <div className="lg:col-span-5 bg-[#3D1425] overflow-hidden">
-                    <SafeImage
-                      src={dept.imageUrl}
-                      alt={dept.nameEn}
-                      className="w-full h-full min-h-[260px] object-cover"
-                      fallbackTitle={dept.nameEn}
-                    />
+                  <div className="lg:col-span-5 bg-[#3D1425] flex flex-col">
+                    <div className="flex-1 overflow-hidden">
+                      <SafeImage
+                        src={dept.imageUrl}
+                        alt={dept.nameEn}
+                        className="w-full h-full min-h-[260px] object-cover"
+                        fallbackTitle={dept.nameEn}
+                      />
+                    </div>
+                    {(() => {
+                      const extra = mergeDisplayImages(dept.imageUrl, dept.images).slice(1);
+                      if (extra.length === 0) return null;
+                      return (
+                        <div className="p-2.5 bg-[#260B15] border-t border-[#C6A15B]/30 grid grid-cols-3 gap-2">
+                          {extra.map((img, i) => (
+                            <figure
+                              key={`${dept.id}-extra-${i}`}
+                              className="aspect-[4/3] overflow-hidden rounded-sm border border-[#C6A15B]/25 bg-[#3D1425]"
+                              title={img.caption || `${dept.nameEn} ${i + 2}`}
+                            >
+                              <SafeImage
+                                src={img.url}
+                                alt={img.caption || `${dept.nameEn} photo ${i + 2}`}
+                                className="w-full h-full object-cover"
+                                fallbackTitle=""
+                              />
+                            </figure>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="lg:col-span-7 p-7 sm:p-9 flex flex-col justify-between">
                     <div>

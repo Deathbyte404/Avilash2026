@@ -19,6 +19,7 @@ import {
   RulebookChapterHeader,
   SafeImage,
 } from '../components/HeritageOrnament';
+import { mergeDisplayImages } from '../utils/imageUrls';
 import type { NoticeCategory, TeamGroup } from '../types';
 
 export function TeamPage() {
@@ -90,6 +91,30 @@ export function TeamPage() {
                     <p className="text-xs text-[#4A3B35] leading-relaxed flex-1">
                       {lang === 'bn' ? m.bioBn : m.bioEn}
                     </p>
+                    {(() => {
+                      const extra = mergeDisplayImages(m.photoUrl, m.images).slice(
+                        m.photoUrl ? 1 : 0
+                      );
+                      if (extra.length === 0) return null;
+                      return (
+                        <div className="mt-3 pt-3 border-t border-[#7B1E13]/15 grid grid-cols-3 gap-1.5">
+                          {extra.map((img, i) => (
+                            <figure
+                              key={`${m.id}-extra-${i}`}
+                              className="aspect-square overflow-hidden rounded-sm border border-[#7B1E13]/20 bg-[#3D1425]"
+                              title={img.caption || `${m.nameEn} photo ${i + 1}`}
+                            >
+                              <SafeImage
+                                src={img.url}
+                                alt={img.caption || `${m.nameEn} photo ${i + 1}`}
+                                className="w-full h-full object-cover"
+                                fallbackTitle=""
+                              />
+                            </figure>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </article>
                 ))}
               </div>
@@ -144,6 +169,30 @@ export function AchievementsPage() {
                 <p className="text-sm text-[#4A3B35] leading-relaxed">
                   {lang === 'bn' ? ach.descriptionBn : ach.descriptionEn}
                 </p>
+                {(() => {
+                  const extra = mergeDisplayImages(ach.imageUrl, ach.images).slice(
+                    ach.imageUrl ? 1 : 0
+                  );
+                  if (extra.length === 0) return null;
+                  return (
+                    <div className="mt-4 pt-4 border-t border-[#7B1E13]/15 grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {extra.map((img, i) => (
+                        <figure
+                          key={`${ach.id}-extra-${i}`}
+                          className="aspect-[4/3] overflow-hidden rounded-sm border border-[#7B1E13]/20 bg-[#3D1425]"
+                          title={img.caption || `${ach.titleEn} photo ${i + 1}`}
+                        >
+                          <SafeImage
+                            src={img.url}
+                            alt={img.caption || `${ach.titleEn} photo ${i + 1}`}
+                            className="w-full h-full object-cover"
+                            fallbackTitle=""
+                          />
+                        </figure>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </article>
           ))}

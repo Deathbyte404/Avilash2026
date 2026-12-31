@@ -407,9 +407,9 @@ export const INITIAL_SAMPLE_GALLERY_ALBUMS: Omit<import('../types').GalleryAlbum
     titleEn: 'Cultural Stage & Disciplines (Demo Album)',
     titleBn: 'সাংস্কৃতিক মঞ্চ ও বিভাগসমূহ (ডেমো অ্যালবাম)',
     descriptionEn:
-      'Starter multi-photo album demonstrating how event albums appear on the public Gallery page. Upload your real club photographs directly from Admin Panel → Gallery Albums.',
+      'Starter multi-photo album demonstrating how event albums appear on the public Gallery page. Add your real club photograph URLs directly from Admin Panel → Gallery Albums.',
     descriptionBn:
-      'একাধিক ছবির অ্যালবাম কীভাবে পাবলিক গ্যালারিতে দেখাবে তার নমুনা। অ্যাডমিন প্যানেল থেকে ক্লাবের প্রকৃত ছবি সরাসরি আপলোড করুন।',
+      'একাধিক ছবির অ্যালবাম কীভাবে পাবলিক গ্যালারিতে দেখাবে তার নমুনা। অ্যাডমিন প্যানেল থেকে ক্লাবের প্রকৃত ছবির URL সরাসরি যোগ করুন।',
     category: 'Performances',
     coverImageUrl: CULTURAL_IMAGES.hero,
     photos: [

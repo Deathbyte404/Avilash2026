@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { AVILASH_LOGO_CIRCLE_URL } from '../data/seedData';
 
@@ -101,6 +101,10 @@ export function SafeImage({
   fallbackTitle?: string;
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

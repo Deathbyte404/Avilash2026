@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, Images, MapPin, Play, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
+import { mergeDisplayImages } from '../utils/imageUrls';
 import type { EventCategory, GalleryCategory } from '../types';
 
 const EVENT_CATEGORIES: ('All' | EventCategory)[] = [
@@ -42,6 +43,7 @@ export function EventsPage() {
   const { lang, events } = useApp();
   const [category, setCategory] = useState<'All' | EventCategory>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Upcoming' | 'Past'>('All');
+  const [eventPreview, setEventPreview] = useState<{ url: string; title: string; caption?: string } | null>(null);
 
   const filtered = events.filter((ev) => {
     if (category !== 'All' && ev.category !== category) return false;
@@ -108,55 +110,135 @@ export function EventsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((ev) => (
-              <article
-                key={ev.id}
-                className="bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden flex flex-col"
-              >
-                <div className="aspect-[4/3] bg-[#3D1425] overflow-hidden">
-                  <SafeImage
-                    src={ev.imageUrl}
-                    alt={ev.titleEn}
-                    className="w-full h-full object-cover"
-                    fallbackTitle={ev.titleEn}
-                  />
-                </div>
-                <div className="p-6 flex-1 flex flex-col">
-                  <p className="text-xs text-[#7B1E13] mb-2">
-                    <span>{ev.category}</span>
-                    <span className="mx-1.5" aria-hidden="true">·</span>
-                    <span>{ev.status}</span>
-                    {ev.isSample ? (
-                      <>
-                        <span className="mx-1.5" aria-hidden="true">·</span>
-                        <span className="italic font-medium">Sample Entry</span>
-                      </>
-                    ) : null}
-                  </p>
-                  <h2 className="text-xl font-serif-display font-semibold text-[#202020] mb-2">
-                    {lang === 'bn' ? ev.titleBn : ev.titleEn}
-                  </h2>
-                  <div className="space-y-1 text-xs text-[#5A4A42] mb-4">
-                    <p className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-[#C6A15B]" />
-                      {ev.dateLabel}
+            {filtered.map((ev) => {
+              const allPhotos = mergeDisplayImages(ev.imageUrl, ev.images);
+              const extraPhotos = allPhotos.slice(1);
+              return (
+                <article
+                  key={ev.id}
+                  className="bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden flex flex-col"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      ev.imageUrl
+                        ? setEventPreview({
+                            url: ev.imageUrl,
+                            title: lang === 'bn' ? ev.titleBn : ev.titleEn,
+                          })
+                        : undefined
+                    }
+                    className="aspect-[4/3] bg-[#3D1425] overflow-hidden w-full block cursor-pointer"
+                    aria-label={`Preview ${ev.titleEn}`}
+                  >
+                    <SafeImage
+                      src={ev.imageUrl || allPhotos[0]?.url || ''}
+                      alt={ev.titleEn}
+                      className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300"
+                      fallbackTitle={ev.titleEn}
+                    />
+                  </button>
+                  {extraPhotos.length > 0 ? (
+                    <div className="px-4 pt-3 grid grid-cols-4 gap-1.5">
+                      {extraPhotos.map((img, i) => (
+                        <button
+                          key={`${ev.id}-img-${i}`}
+                          type="button"
+                          onClick={() =>
+                            setEventPreview({
+                              url: img.url,
+                              title: lang === 'bn' ? ev.titleBn : ev.titleEn,
+                              caption: img.caption,
+                            })
+                          }
+                          className="aspect-square rounded-sm overflow-hidden border border-[#7B1E13]/25 bg-[#3D1425] cursor-pointer hover:border-[#C6A15B] transition-colors"
+                          aria-label={`Open photo ${i + 2} for ${ev.titleEn}`}
+                        >
+                          <SafeImage
+                            src={img.url}
+                            alt={img.caption || `${ev.titleEn} ${i + 2}`}
+                            className="w-full h-full object-cover"
+                            fallbackTitle=""
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="p-6 flex-1 flex flex-col">
+                    <p className="text-xs text-[#7B1E13] mb-2">
+                      <span>{ev.category}</span>
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      <span>{ev.status}</span>
+                      {ev.isSample ? (
+                        <>
+                          <span className="mx-1.5" aria-hidden="true">·</span>
+                          <span className="italic font-medium">Sample Entry</span>
+                        </>
+                      ) : null}
                     </p>
-                    {ev.venue ? (
+                    <h2 className="text-xl font-serif-display font-semibold text-[#202020] mb-2">
+                      {lang === 'bn' ? ev.titleBn : ev.titleEn}
+                    </h2>
+                    <div className="space-y-1 text-xs text-[#5A4A42] mb-4">
                       <p className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#C6A15B]" />
-                        {ev.venue}
+                        <Calendar className="w-3.5 h-3.5 text-[#C6A15B]" />
+                        {ev.dateLabel}
                       </p>
-                    ) : null}
+                      {ev.venue ? (
+                        <p className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#C6A15B]" />
+                          {ev.venue}
+                        </p>
+                      ) : null}
+                    </div>
+                    <p className="text-sm text-[#4A3B35] leading-relaxed flex-1">
+                      {lang === 'bn' ? ev.descriptionBn : ev.descriptionEn}
+                    </p>
                   </div>
-                  <p className="text-sm text-[#4A3B35] leading-relaxed flex-1">
-                    {lang === 'bn' ? ev.descriptionBn : ev.descriptionEn}
-                  </p>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
+
+      {eventPreview && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="app-modal-backdrop fixed inset-0 z-[1000] bg-[#14070C]/92 flex flex-col items-center justify-center p-4 sm:p-8"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Event Image Preview"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setEventPreview(null);
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setEventPreview(null)}
+                className="absolute top-4 right-4 p-2.5 text-[#F8F3E9] bg-[#641E32]/85 hover:bg-[#641E32] rounded-md cursor-pointer"
+                aria-label="Close preview"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <SafeImage
+                src={eventPreview.url}
+                alt={eventPreview.title}
+                className="max-h-[76vh] w-auto max-w-full object-contain rounded-sm border border-[#C6A15B]/35"
+                fallbackTitle={eventPreview.title}
+              />
+              <div className="mt-4 text-center max-w-2xl">
+                <h3 className="text-lg font-serif-display font-semibold text-[#F8F3E9]">
+                  {eventPreview.title}
+                </h3>
+                {eventPreview.caption ? (
+                  <p className="text-xs sm:text-sm text-[#F3EAD7]/85 mt-1">{eventPreview.caption}</p>
+                ) : null}
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
@@ -268,8 +350,8 @@ export function GalleryPage() {
         title={lang === 'bn' ? 'আলোকচিত্র ও ভিডিও গ্যালারি' : 'Photo & Video Archive'}
         subtitle={
           lang === 'bn'
-            ? 'বর্তমান চিত্রগুলো ডেমো প্রদর্শনের জন্য। অ্যাডমিন প্যানেল থেকে অ্যালবাম তৈরি করে একাধিক ছবি আপলোড করুন।'
-            : 'Demonstration visuals are clearly labeled until verified Avilash event albums and photographs are uploaded via the Admin Panel.'
+            ? 'বর্তমান চিত্রগুলো ডেমো প্রদর্শনের জন্য। অ্যাডমিন প্যানেল থেকে অ্যালবাম তৈরি করে একাধিক ছবির URL যোগ করুন।'
+            : 'Demonstration visuals are clearly labeled until verified Avilash event albums and photograph URLs are added via the Admin Panel.'
         }
       />
 
@@ -378,7 +460,7 @@ export function GalleryPage() {
                     <p className="p-8 text-center text-sm text-[#5A4A42]">
                       {lang === 'bn'
                         ? 'এই অ্যালবামে এখনো কোনো ছবি যোগ করা হয়নি।'
-                        : 'No photos have been uploaded to this album yet.'}
+                        : 'No photos have been added to this album yet.'}
                     </p>
                   ) : (
                     <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

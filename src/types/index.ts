@@ -83,6 +83,7 @@ export interface CulturalEvent {
   descriptionEn: string;
   descriptionBn: string;
   imageUrl: string;
+  images?: MediaImageItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -195,6 +196,7 @@ export interface TeamProfile {
   bioEn: string;
   bioBn: string;
   photoUrl: string;
+  images?: MediaImageItem[];
   orderIndex: number;
   isPlaceholder: boolean;
   published: boolean;
@@ -218,6 +220,7 @@ export interface AchievementItem {
   descriptionEn: string;
   descriptionBn: string;
   imageUrl: string;
+  images?: MediaImageItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -235,6 +238,7 @@ export interface SiteContent {
   heroDescriptionEn: string;
   heroDescriptionBn: string;
   heroImageUrl: string;
+  heroImages?: MediaImageItem[];
   heroPrimaryBtnEn?: string;
   heroPrimaryBtnBn?: string;
   heroPrimaryBtnRoute?: string;
@@ -254,6 +258,7 @@ export interface SiteContent {
   aboutPreviewHeadingEn?: string;
   aboutPreviewHeadingBn?: string;
   aboutPreviewImageUrl?: string;
+  aboutPreviewImages?: MediaImageItem[];
   // Home Sections Headings & Toggles
   activitiesKickerEn?: string;
   activitiesKickerBn?: string;
@@ -286,6 +291,7 @@ export interface SiteContent {
   storyExtraEn?: string;
   storyExtraBn?: string;
   aboutImageUrl?: string;
+  aboutImages?: MediaImageItem[];
   visionHeadingEn?: string;
   visionHeadingBn?: string;
   visionEn: string;
@@ -364,6 +370,7 @@ export interface Department {
   skillsEn: string[];
   skillsBn: string[];
   imageUrl: string;
+  images?: MediaImageItem[];
   orderIndex?: number;
   published?: boolean;
   isSample?: boolean;

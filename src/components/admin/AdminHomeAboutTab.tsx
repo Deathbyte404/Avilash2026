@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Save } from 'lucide-react';
 import { saveSiteContent } from '../../lib/firestoreService';
+import {
+  buildMediaImageListPayload,
+  findInvalidImageUrlError,
+  normalizeImageUrlEntries,
+  validateImageUrlValue,
+} from '../../utils/imageUrls';
 import { EDITABLE_LINK_ROUTES, formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
-import { ImageUploadField } from './ImageUploadField';
+import { ImageUrlField } from './ImageUrlField';
+import { MultiImageUrlField } from './MultiImageUrlField';
 import type { SiteContent } from '../../types';
 
 export function AdminHomeAboutTab({
@@ -38,9 +45,46 @@ export function AdminHomeAboutTab({
       onFeedback('Hero headlines in both English and Bengali are required.', true);
       return;
     }
+
+    const singleChecks: Array<[string, string | undefined]> = [
+      ['Hero Background Image', draft.heroImageUrl],
+      ['About Preview Image', draft.aboutPreviewImageUrl],
+      ['About Page Story Image', draft.aboutImageUrl],
+    ];
+    for (const [label, url] of singleChecks) {
+      const check = validateImageUrlValue(url || '');
+      if (!check.valid) {
+        onFeedback(`${label}: ${check.error}`, true);
+        return;
+      }
+    }
+
+    const heroEntries = normalizeImageUrlEntries(draft.heroImages);
+    const aboutPreviewEntries = normalizeImageUrlEntries(draft.aboutPreviewImages);
+    const aboutEntries = normalizeImageUrlEntries(draft.aboutImages);
+
+    const multiErr =
+      findInvalidImageUrlError(heroEntries, 'Additional Hero Images') ||
+      findInvalidImageUrlError(aboutPreviewEntries, 'About Preview Gallery') ||
+      findInvalidImageUrlError(aboutEntries, 'About Page Gallery');
+    if (multiErr) {
+      onFeedback(multiErr, true);
+      return;
+    }
+
+    const cleanedContent: SiteContent = {
+      ...draft,
+      heroImageUrl: (draft.heroImageUrl || '').trim(),
+      aboutPreviewImageUrl: (draft.aboutPreviewImageUrl || '').trim(),
+      aboutImageUrl: (draft.aboutImageUrl || '').trim(),
+      heroImages: buildMediaImageListPayload(heroEntries, 20),
+      aboutPreviewImages: buildMediaImageListPayload(aboutPreviewEntries, 20),
+      aboutImages: buildMediaImageListPayload(aboutEntries, 20),
+    };
+
     setSaving(true);
     try {
-      await saveSiteContent(draft, uid);
+      await saveSiteContent(cleanedContent, uid);
       await onPublished();
       onFeedback(
         `${mode === 'home' ? 'Home Page' : 'About Page'} content saved and published live.`
@@ -101,11 +145,23 @@ export function AdminHomeAboutTab({
               <TextField label="Hero Description (বাংলা)" type="textarea" value={draft.heroDescriptionBn} onChange={(v) => setField('heroDescriptionBn', v)} />
             </div>
 
-            <ImageUploadField
-              label="Hero Background Image"
-              folder="homepage"
+            <ImageUrlField
+              label="Primary Hero Background Image URL"
               value={draft.heroImageUrl}
               onChange={(url) => setField('heroImageUrl', url)}
+            />
+
+            <MultiImageUrlField
+              label="Additional Hero / Stage Images (Multiple URLs)"
+              maxImages={20}
+              value={normalizeImageUrlEntries(draft.heroImages)}
+              onChange={(next) =>
+                setField(
+                  'heroImages',
+                  next.map((it) => ({ url: it.url, caption: it.caption || '' }))
+                )
+              }
+              helperText="Add multiple background or stage showcase image URLs for the Homepage hero."
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#7B1E13]/15">
@@ -144,11 +200,22 @@ export function AdminHomeAboutTab({
               <TextField label="Preview Heading (English)" value={draft.aboutPreviewHeadingEn || ''} onChange={(v) => setField('aboutPreviewHeadingEn', v)} />
               <TextField label="Preview Heading (বাংলা)" value={draft.aboutPreviewHeadingBn || ''} onChange={(v) => setField('aboutPreviewHeadingBn', v)} />
             </div>
-            <ImageUploadField
-              label="About Preview Image"
-              folder="homepage"
+            <ImageUrlField
+              label="Primary About Preview Image URL"
               value={draft.aboutPreviewImageUrl || ''}
               onChange={(url) => setField('aboutPreviewImageUrl', url)}
+            />
+            <MultiImageUrlField
+              label="Additional About Preview Images (Multiple URLs)"
+              maxImages={20}
+              value={normalizeImageUrlEntries(draft.aboutPreviewImages)}
+              onChange={(next) =>
+                setField(
+                  'aboutPreviewImages',
+                  next.map((it) => ({ url: it.url, caption: it.caption || '' }))
+                )
+              }
+              helperText="Optional extra images displayed below the About preview photo on the Homepage."
             />
           </section>
 
@@ -236,11 +303,22 @@ export function AdminHomeAboutTab({
               <TextField label="Story Paragraph 2 (English)" type="textarea" rows={4} value={draft.storyExtraEn || ''} onChange={(v) => setField('storyExtraEn', v)} />
               <TextField label="Story Paragraph 2 (বাংলা)" type="textarea" rows={4} value={draft.storyExtraBn || ''} onChange={(v) => setField('storyExtraBn', v)} />
             </div>
-            <ImageUploadField
-              label="About Page Story Image"
-              folder="about"
+            <ImageUrlField
+              label="Primary About Page Story Image URL"
               value={draft.aboutImageUrl || ''}
               onChange={(url) => setField('aboutImageUrl', url)}
+            />
+            <MultiImageUrlField
+              label="Additional About Page Images (Multiple URLs)"
+              maxImages={20}
+              value={normalizeImageUrlEntries(draft.aboutImages)}
+              onChange={(next) =>
+                setField(
+                  'aboutImages',
+                  next.map((it) => ({ url: it.url, caption: it.caption || '' }))
+                )
+              }
+              helperText="Optional extra images shown in a responsive gallery grid on the About page."
             />
           </section>
 

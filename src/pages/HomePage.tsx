@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   Drama,
   Music,
   Mic2,
@@ -16,6 +18,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { CULTURAL_IMAGES } from '../data/seedData';
 import { sanitizeInternalRoute } from '../utils/validation';
+import { mergeDisplayImages } from '../utils/imageUrls';
 import { RulebookDivider, SafeImage } from '../components/HeritageOrnament';
 import type { PageRoute } from '../types';
 
@@ -98,20 +101,79 @@ export function HomePage() {
 
   const promoText = lang === 'bn' ? siteContent.promoTextBn : siteContent.promoTextEn;
 
+  const heroSlides = useMemo(
+    () =>
+      mergeDisplayImages(
+        siteContent.heroImageUrl || CULTURAL_IMAGES.hero,
+        siteContent.heroImages
+      ),
+    [siteContent.heroImageUrl, siteContent.heroImages]
+  );
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
+  const safeHeroIdx = heroSlides.length > 0 ? heroSlideIdx % heroSlides.length : 0;
+  const activeHeroSlide = heroSlides[safeHeroIdx] || {
+    url: CULTURAL_IMAGES.hero,
+    caption: undefined,
+  };
+
+  const aboutPreviewExtras = useMemo(
+    () =>
+      mergeDisplayImages(
+        siteContent.aboutPreviewImageUrl || CULTURAL_IMAGES.theatre,
+        siteContent.aboutPreviewImages
+      ).slice(1),
+    [siteContent.aboutPreviewImageUrl, siteContent.aboutPreviewImages]
+  );
+
   return (
     <div className="relative z-10">
       {/* 1. Cinematic Hero Section */}
       <section className="relative min-h-[76vh] sm:min-h-[82vh] flex items-center bg-[#2A0E19] text-[#F8F3E9] overflow-hidden border-b-2 border-[#C6A15B]/70">
         <SafeImage
-          src={siteContent.heroImageUrl || CULTURAL_IMAGES.hero}
-          alt="Avilash Cultural Club auditorium stage"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+          src={activeHeroSlide.url}
+          alt={activeHeroSlide.caption || 'Avilash Cultural Club auditorium stage'}
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-55 transition-opacity duration-500"
           fallbackTitle="AVILASH Cultural Stage"
         />
         <div
           className="absolute inset-0 bg-gradient-to-t from-[#260B15]/95 via-[#3D1425]/65 to-[#260B15]/50"
           aria-hidden="true"
         />
+        {heroSlides.length > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                setHeroSlideIdx((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
+              }
+              className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-[#260B15]/60 hover:bg-[#641E32] text-[#F8F3E9] border border-[#C6A15B]/45 cursor-pointer"
+              aria-label="Previous hero image"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setHeroSlideIdx((prev) => (prev + 1) % heroSlides.length)}
+              className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-[#260B15]/60 hover:bg-[#641E32] text-[#F8F3E9] border border-[#C6A15B]/45 cursor-pointer"
+              aria-label="Next hero image"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+              {heroSlides.map((slide, idx) => (
+                <button
+                  key={`${slide.url}-${idx}`}
+                  type="button"
+                  onClick={() => setHeroSlideIdx(idx)}
+                  aria-label={`Show hero image ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === safeHeroIdx ? 'w-6 bg-[#C6A15B]' : 'w-2 bg-[#F8F3E9]/50 hover:bg-[#F8F3E9]/80'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
 
         <div className="relative max-w-6xl mx-auto px-5 sm:px-8 py-20 w-full text-center">
           <motion.div
@@ -213,13 +275,33 @@ export function HomePage() {
       {/* 3. About Preview (Asymmetric Editorial Split) */}
       <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-6 overflow-hidden rounded-sm border border-[#7B1E13]/30 bg-[#3D1425]">
-            <SafeImage
-              src={siteContent.aboutPreviewImageUrl || CULTURAL_IMAGES.theatre}
-              alt="Avilash cultural rehearsal"
-              className="w-full h-full min-h-[300px] lg:min-h-[420px] object-cover"
-              fallbackTitle="Avilash Story"
-            />
+          <div className="lg:col-span-6 flex flex-col gap-2.5">
+            <div className="flex-1 overflow-hidden rounded-sm border border-[#7B1E13]/30 bg-[#3D1425]">
+              <SafeImage
+                src={siteContent.aboutPreviewImageUrl || CULTURAL_IMAGES.theatre}
+                alt="Avilash cultural rehearsal"
+                className="w-full h-full min-h-[300px] lg:min-h-[420px] object-cover"
+                fallbackTitle="Avilash Story"
+              />
+            </div>
+            {aboutPreviewExtras.length > 0 ? (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {aboutPreviewExtras.map((img, i) => (
+                  <figure
+                    key={`about-prev-${i}`}
+                    className="aspect-[4/3] overflow-hidden rounded-sm border border-[#7B1E13]/25 bg-[#3D1425]"
+                    title={img.caption || `Avilash preview photo ${i + 2}`}
+                  >
+                    <SafeImage
+                      src={img.url}
+                      alt={img.caption || `Avilash preview photo ${i + 2}`}
+                      className="w-full h-full object-cover"
+                      fallbackTitle=""
+                    />
+                  </figure>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div className="lg:col-span-6 flex flex-col justify-center bg-[#FCF9F2]/92 border border-[#7B1E13]/20 p-8 sm:p-10 rounded-sm">
             <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-3">

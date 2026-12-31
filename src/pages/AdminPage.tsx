@@ -720,7 +720,7 @@ export function AdminPage() {
                       onClick={() => setTab('galleryAlbums')}
                       className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] rounded-md cursor-pointer"
                     >
-                      Upload Gallery Photos
+                      Manage Gallery Albums
                     </button>
                     <button
                       type="button"
@@ -774,7 +774,6 @@ export function AdminPage() {
               title="Departments Management"
               entitySingular="Department"
               collectionName="departments"
-              storageFolder="departments"
               items={departments as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -801,6 +800,7 @@ export function AdminPage() {
                 skillsEn: [],
                 skillsBn: [],
                 imageUrl: CULTURAL_IMAGES.theatre,
+                images: [],
                 orderIndex: departments.length + 1,
                 isSample: false,
                 published: true,
@@ -845,7 +845,13 @@ export function AdminPage() {
                   type: 'stringList',
                   rows: 3,
                 },
-                { key: 'imageUrl', label: 'Department Cover Image', type: 'image', folder: 'departments' },
+                { key: 'imageUrl', label: 'Department Cover Image URL', type: 'image' },
+                {
+                  key: 'images',
+                  label: 'Additional Department Images (Multiple URLs)',
+                  type: 'multiImage',
+                  helperText: 'Add extra image URLs, preview them, reorder, or remove anytime.',
+                },
                 { key: 'orderIndex', label: 'Display Order', type: 'number' },
                 { key: 'isSample', label: 'Mark as Sample Entry', type: 'checkbox' },
                 { key: 'published', label: 'Published (visible on public site)', type: 'checkbox' },
@@ -961,7 +967,6 @@ export function AdminPage() {
               title="Articles Management"
               entitySingular="Article"
               collectionName="articles"
-              storageFolder="articles"
               items={articles as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1003,17 +1008,16 @@ export function AdminPage() {
                 },
                 { key: 'author', label: 'Author', type: 'text', maxLength: 120 },
                 { key: 'dateLabel', label: 'Publication Date', type: 'text', required: true, maxLength: 60 },
-                { key: 'summaryEn', label: 'Short Summary (English)', type: 'textarea', rows: 3, maxLength: 600 },
-                { key: 'summaryBn', label: 'Short Summary (বাংলা)', type: 'textarea', rows: 3, maxLength: 600 },
+                { key: 'summaryEn', label: 'Short Summary (English)', type: 'textarea', rows: 3, required: true, maxLength: 600 },
+                { key: 'summaryBn', label: 'Short Summary (বাংলা)', type: 'textarea', rows: 3, required: true, maxLength: 600 },
                 { key: 'contentEn', label: 'Full Content (English)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
                 { key: 'contentBn', label: 'Full Content (বাংলা)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
-                { key: 'imageUrl', label: 'Cover Image', type: 'image', folder: 'articles' },
+                { key: 'imageUrl', label: 'Cover Image URL', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Article Images (Upload Multiple)',
+                  label: 'Additional Article Images (Multiple URLs)',
                   type: 'multiImage',
-                  folder: 'articles',
-                  helperText: 'Upload multiple JPG, PNG, or WEBP photos directly and reorder or add captions.',
+                  helperText: 'Add multiple image URLs, preview each one, reorder, or add optional captions.',
                 },
                 { key: 'isSample', label: 'Mark as Sample Article', type: 'checkbox' },
                 { key: 'published', label: 'Published (visible on public Articles page)', type: 'checkbox' },
@@ -1027,7 +1031,6 @@ export function AdminPage() {
               title="Events Management"
               entitySingular="Event"
               collectionName="events"
-              storageFolder="events"
               items={events as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1041,6 +1044,7 @@ export function AdminPage() {
                 descriptionEn: '',
                 descriptionBn: '',
                 imageUrl: CULTURAL_IMAGES.hero,
+                images: [],
                 isSample: false,
                 published: true,
               }}
@@ -1066,14 +1070,20 @@ export function AdminPage() {
                 { key: 'venue', label: 'Venue', type: 'text', maxLength: 160 },
                 { key: 'descriptionEn', label: 'Description (English)', type: 'textarea', required: true, maxLength: 2000 },
                 { key: 'descriptionBn', label: 'Description (বাংলা)', type: 'textarea', required: true, maxLength: 2000 },
-                { key: 'imageUrl', label: 'Cover Image', type: 'image', folder: 'events' },
+                { key: 'imageUrl', label: 'Cover Image URL', type: 'image' },
+                {
+                  key: 'images',
+                  label: 'Additional Event Images (Multiple URLs)',
+                  type: 'multiImage',
+                  helperText: 'Add multiple event photo URLs, preview them, reorder, or add optional captions.',
+                },
                 { key: 'isSample', label: 'Mark as Sample Entry', type: 'checkbox' },
                 { key: 'published', label: 'Published (visible publicly)', type: 'checkbox' },
               ]}
             />
           ) : null}
 
-          {/* GALLERY ALBUMS (MULTI-PHOTO UPLOAD) */}
+          {/* GALLERY ALBUMS (MULTI-IMAGE URLS) */}
           {tab === 'galleryAlbums' ? (
             <div className="space-y-4">
               <div className="flex justify-end">
@@ -1100,7 +1110,6 @@ export function AdminPage() {
               title="Single Gallery Items (Legacy)"
               entitySingular="Gallery Item"
               collectionName="gallery"
-              storageFolder="gallery"
               items={gallery as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1111,7 +1120,7 @@ export function AdminPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#E7D8BA] rounded-md cursor-pointer"
                 >
                   <Images className="w-3.5 h-3.5" />
-                  Switch to Photo Albums (Multi-Upload)
+                  Switch to Photo Albums (Multi-Image URLs)
                 </button>
               }
               defaults={{
@@ -1142,7 +1151,7 @@ export function AdminPage() {
                   ],
                 },
                 { key: 'mediaType', label: 'Media Type', type: 'select', options: ['image', 'video'] },
-                { key: 'mediaUrl', label: 'Gallery Photo', type: 'image', required: true, folder: 'gallery' },
+                { key: 'mediaUrl', label: 'Gallery Image or Video URL', type: 'image', required: true },
                 { key: 'captionEn', label: 'Caption (English)', type: 'textarea', maxLength: 600 },
                 { key: 'captionBn', label: 'Caption (বাংলা)', type: 'textarea', maxLength: 600 },
                 { key: 'isSample', label: 'Mark as Demo Image', type: 'checkbox' },
@@ -1157,7 +1166,6 @@ export function AdminPage() {
               title="Notice Board Management"
               entitySingular="Notice"
               collectionName="notices"
-              storageFolder="notices"
               items={notices as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1187,10 +1195,9 @@ export function AdminPage() {
                 { key: 'bodyBn', label: 'Details (বাংলা)', type: 'textarea', required: true, maxLength: 3000 },
                 {
                   key: 'attachmentUrl',
-                  label: 'Notice Attachment (Image or PDF, optional)',
+                  label: 'Notice Attachment URL (Image or PDF, optional)',
                   type: 'file',
-                  folder: 'notices',
-                  helperText: 'Supports JPG, PNG, WEBP (max 5 MB) or PDF (max 10 MB).',
+                  helperText: 'Enter a direct link to a PDF document or image (https://... or /assets/...).',
                 },
                 { key: 'attachmentLabel', label: 'Attachment Label (optional)', type: 'text', maxLength: 120 },
                 { key: 'pinned', label: 'Pin notice to top', type: 'checkbox' },
@@ -1205,7 +1212,6 @@ export function AdminPage() {
               title="Team & Advisors Management"
               entitySingular="Team Member"
               collectionName="team"
-              storageFolder="team"
               items={team as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1219,6 +1225,7 @@ export function AdminPage() {
                 bioEn: '',
                 bioBn: '',
                 photoUrl: '',
+                images: [],
                 orderIndex: 10,
                 isPlaceholder: false,
                 published: true,
@@ -1237,7 +1244,13 @@ export function AdminPage() {
                 { key: 'department', label: 'Department', type: 'text', maxLength: 100 },
                 { key: 'bioEn', label: 'Short Bio (English)', type: 'textarea', maxLength: 800 },
                 { key: 'bioBn', label: 'Short Bio (বাংলা)', type: 'textarea', maxLength: 800 },
-                { key: 'photoUrl', label: 'Profile Photo', type: 'image', folder: 'team' },
+                { key: 'photoUrl', label: 'Primary Profile Photo URL', type: 'image' },
+                {
+                  key: 'images',
+                  label: 'Additional Photos (Multiple URLs, optional)',
+                  type: 'multiImage',
+                  helperText: 'Optional extra photos or stage moments for this member profile.',
+                },
                 { key: 'orderIndex', label: 'Display Order', type: 'number' },
                 { key: 'isPlaceholder', label: 'Mark as Placeholder', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
@@ -1251,7 +1264,6 @@ export function AdminPage() {
               title="Achievements Management"
               entitySingular="Achievement"
               collectionName="achievements"
-              storageFolder="achievements"
               items={achievements as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1263,6 +1275,7 @@ export function AdminPage() {
                 descriptionEn: '',
                 descriptionBn: '',
                 imageUrl: CULTURAL_IMAGES.arts,
+                images: [],
                 isSample: false,
                 published: true,
               }}
@@ -1278,7 +1291,13 @@ export function AdminPage() {
                 { key: 'dateLabel', label: 'Date / Year', type: 'text', required: true, maxLength: 60 },
                 { key: 'descriptionEn', label: 'Description (English)', type: 'textarea', required: true, maxLength: 1500 },
                 { key: 'descriptionBn', label: 'Description (বাংলা)', type: 'textarea', required: true, maxLength: 1500 },
-                { key: 'imageUrl', label: 'Certificate / Photo', type: 'image', folder: 'achievements' },
+                { key: 'imageUrl', label: 'Primary Certificate / Photo URL', type: 'image' },
+                {
+                  key: 'images',
+                  label: 'Additional Photos / Certificates (Multiple URLs)',
+                  type: 'multiImage',
+                  helperText: 'Add extra award photos or certificate URLs.',
+                },
                 { key: 'isSample', label: 'Mark as Sample', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
               ]}

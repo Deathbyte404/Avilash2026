@@ -260,14 +260,38 @@ export function authEmailToAdminId(email: string): string {
   return trimmed;
 }
 
-export function formatErrorForUser(error: unknown): string {
-  const msg = error instanceof Error ? error.message : String(error);
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code || '')
-      : '';
-  const combined = `${code} ${msg}`;
+export function extractErrorDiagnostics(error: unknown): {
+  code: string;
+  httpStatus: number | null;
+  serverResponse: string;
+  message: string;
+} {
+  const errObj = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : null;
+  const code = errObj && typeof errObj.code === 'string' ? errObj.code : '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const customData =
+    errObj && typeof errObj.customData === 'object' && errObj.customData !== null
+      ? (errObj.customData as Record<string, unknown>)
+      : null;
+  const serverResponse =
+    (customData && typeof customData.serverResponse === 'string' ? customData.serverResponse : '') ||
+    (errObj && typeof errObj.serverResponse === 'string' ? errObj.serverResponse : '');
+  let httpStatus: number | null =
+    errObj && typeof errObj.status_ === 'number' && errObj.status_ > 0 ? errObj.status_ : null;
 
+  if (httpStatus === null && serverResponse) {
+    const m = serverResponse.match(/"code"\s*:\s*(\d{3})/);
+    if (m) httpStatus = Number(m[1]);
+  }
+  return { code, httpStatus, serverResponse, message };
+}
+
+export function formatErrorForUser(error: unknown): string {
+  const { code, httpStatus, serverResponse, message } = extractErrorDiagnostics(error);
+  const combined = `${code} ${httpStatus ?? ''} ${serverResponse} ${message}`;
+  const lower = combined.toLowerCase();
+
+  // Firebase Auth errors
   if (
     combined.includes('auth/invalid-credential') ||
     combined.includes('auth/wrong-password') ||
@@ -291,92 +315,41 @@ export function formatErrorForUser(error: unknown): string {
   if (combined.includes('auth/weak-password')) {
     return 'Password must be at least 6 characters long.';
   }
+  if (combined.includes('auth/user-token-expired') || combined.includes('auth/id-token-expired')) {
+    return 'Your administrator session has expired. Please log out and sign in again.';
+  }
+
+  // Network / CORS errors
   if (
-    combined.includes('storage/bucket-not-found') ||
-    combined.includes('storage/project-not-found') ||
-    combined.includes('storage/object-not-found')
+    lower.includes('failed to fetch') ||
+    lower.includes('network-request-failed') ||
+    lower.includes('network error') ||
+    lower.includes('err_network') ||
+    lower.includes('cors')
   ) {
-    return 'Firebase Storage is not initialized yet for this project. Open Firebase Console → Build → Storage, click Get Started, and publish storage.rules.';
+    return 'Network connection failed while communicating with Firebase. Check your internet connection and try again.';
   }
-  if (combined.includes('storage/unauthorized') || combined.includes('storage/unauthenticated')) {
-    return 'Upload permission denied. Sign in as an authorized Owner/Admin and ensure storage.rules is published in Firebase Console.';
+
+  // Firestore errors
+  if (
+    combined.includes('permission-denied') ||
+    combined.includes('Missing or insufficient permissions')
+  ) {
+    return 'Permission denied by database rules. Ensure you are signed in as an authorized admin and that all required fields meet length limits.';
   }
-  if (combined.includes('storage/retry-limit-exceeded') || combined.includes('storage/canceled')) {
-    return 'Upload interrupted or timed out. Please check your internet connection and retry.';
+  if (combined.includes('unauthenticated')) {
+    return 'Authentication expired. Please log out and sign in again.';
   }
-  if (combined.includes('permission-denied') || combined.includes('Missing or insufficient permissions')) {
-    return 'You do not have permission to perform this action. Please sign in with an authorized admin account.';
+  if (combined.includes('invalid-argument')) {
+    return 'Database rejected the record format. Please check image URLs, text lengths, and required entries.';
   }
-  if (combined.includes('Quota exceeded')) {
-    return 'Daily database quota has been reached. Please try again tomorrow.';
+  if (combined.includes('unavailable') || combined.includes('deadline-exceeded')) {
+    return 'Database service is temporarily unreachable. Please check your connection and try again.';
+  }
+  if (combined.includes('Quota exceeded') || combined.includes('resource-exhausted')) {
+    return 'Daily database quota has been reached. Please try again later.';
   }
   return 'Something went wrong while processing your request. Please check your entries and try again.';
-}
-
-export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-export const ALLOWED_NOTICE_MIME_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'application/pdf',
-] as const;
-
-export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
-export const MAX_ATTACHMENT_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
-
-export function sanitizeStorageFilename(rawName: string): string {
-  const trimmed = (rawName || 'upload').trim();
-  const lastDot = trimmed.lastIndexOf('.');
-  const base = lastDot > 0 ? trimmed.slice(0, lastDot) : trimmed;
-  const ext = lastDot > 0 ? trimmed.slice(lastDot + 1).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) : '';
-  const safeBase =
-    base
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48) || 'file';
-  return ext ? `${safeBase}.${ext}` : safeBase;
-}
-
-export function validateUploadFile(
-  file: { name: string; type: string; size: number },
-  allowPdf = false
-): { valid: boolean; error?: string } {
-  if (!file || file.size <= 0) {
-    return { valid: false, error: 'Selected file appears to be empty.' };
-  }
-  const mime = (file.type || '').toLowerCase();
-  const lowerName = (file.name || '').toLowerCase();
-  const extOk =
-    lowerName.endsWith('.jpg') ||
-    lowerName.endsWith('.jpeg') ||
-    lowerName.endsWith('.png') ||
-    lowerName.endsWith('.webp') ||
-    (allowPdf && lowerName.endsWith('.pdf'));
-
-  const allowedMimes: readonly string[] = allowPdf
-    ? ALLOWED_NOTICE_MIME_TYPES
-    : ALLOWED_IMAGE_MIME_TYPES;
-
-  if (!allowedMimes.includes(mime) && !extOk) {
-    return {
-      valid: false,
-      error: allowPdf
-        ? 'Unsupported file format. Upload JPG, PNG, WEBP, or PDF.'
-        : 'Unsupported image format. Upload JPG, PNG, or WEBP.',
-    };
-  }
-
-  const maxBytes = allowPdf ? MAX_ATTACHMENT_UPLOAD_BYTES : MAX_IMAGE_UPLOAD_BYTES;
-  if (file.size > maxBytes) {
-    return {
-      valid: false,
-      error: `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is ${Math.round(
-        maxBytes / (1024 * 1024)
-      )} MB.`,
-    };
-  }
-  return { valid: true };
 }
 
 export function parseLinesList(raw: unknown): string[] {

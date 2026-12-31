@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MAX_IMAGE_URL_LENGTH,
+  normalizeImageUrlEntries,
+  addImageUrlEntry,
+  updateImageUrlEntry,
+  removeImageUrlEntry,
+  moveImageUrlEntry,
+  validateImageUrlValue,
+  findInvalidImageUrlError,
+  buildMediaImageListPayload,
+  buildGalleryAlbumPhotosPayload,
+  mergeDisplayImages,
+} from './imageUrls';
+
+test('normalizeImageUrlEntries converts legacy string and object arrays safely', () => {
+  assert.deepEqual(normalizeImageUrlEntries(null), []);
+  const entries = normalizeImageUrlEntries([
+    'https://example.com/1.jpg',
+    { id: 'p-2', url: 'https://example.com/2.jpg', caption: 'Stage', captionEn: 'Stage EN', captionBn: 'মঞ্চ' },
+    null,
+  ]);
+  assert.equal(entries.length, 3);
+  assert.equal(entries[0].url, 'https://example.com/1.jpg');
+  assert.equal(entries[1].id, 'p-2');
+  assert.equal(entries[1].captionEn, 'Stage EN');
+  assert.equal(entries[1].captionBn, 'মঞ্চ');
+  assert.equal(entries[2].url, '');
+});
+
+test('add, update, remove, and moveImageUrlEntry handle list operations and bounds immutably', () => {
+  let list = addImageUrlEntry([], 2, 'https://example.com/a.jpg');
+  list = addImageUrlEntry(list, 2, 'https://example.com/b.jpg');
+  // Respects maxImages cap
+  const capped = addImageUrlEntry(list, 2, 'https://example.com/c.jpg');
+  assert.equal(capped.length, 2);
+
+  // Update inline
+  const updated = updateImageUrlEntry(list, 0, { url: 'https://example.com/a-new.jpg', caption: 'Updated' });
+  assert.equal(updated[0].url, 'https://example.com/a-new.jpg');
+  assert.equal(updated[0].caption, 'Updated');
+  assert.equal(list[0].url, 'https://example.com/a.jpg');
+
+  // Move up/down and out-of-bounds no-ops
+  const swapped = moveImageUrlEntry(updated, 0, 1);
+  assert.equal(swapped[0].url, 'https://example.com/b.jpg');
+  assert.equal(swapped[1].url, 'https://example.com/a-new.jpg');
+  assert.deepEqual(moveImageUrlEntry(swapped, -1, 1), swapped);
+  assert.deepEqual(moveImageUrlEntry(swapped, 0, 5), swapped);
+  assert.deepEqual(moveImageUrlEntry(swapped, 1, 1), swapped);
+
+  // Remove
+  const removed = removeImageUrlEntry(swapped, 0);
+  assert.equal(removed.length, 1);
+  assert.equal(removed[0].url, 'https://example.com/a-new.jpg');
+});
+
+test('validateImageUrlValue and findInvalidImageUrlError allow safe URLs and reject unsafe/oversized URLs', () => {
+  assert.equal(validateImageUrlValue('').valid, true);
+  assert.equal(validateImageUrlValue('https://example.com/photo.jpg').valid, true);
+  assert.equal(validateImageUrlValue('http://example.com/photo.png').valid, true);
+  assert.equal(validateImageUrlValue('/assets/photo.jpg').valid, true);
+
+  assert.equal(validateImageUrlValue('javascript:alert(1)').valid, false);
+  assert.equal(validateImageUrlValue('//evil.example.com/img.jpg').valid, false);
+  assert.equal(validateImageUrlValue(`https://example.com/${'a'.repeat(MAX_IMAGE_URL_LENGTH)}`).valid, false);
+
+  const err = findInvalidImageUrlError(
+    [
+      { id: '1', url: 'https://example.com/ok.jpg' },
+      { id: '2', url: 'javascript:bad()' },
+    ],
+    'Article Gallery'
+  );
+  assert.ok(err);
+  assert.match(err, /Article Gallery — Image 2:/);
+  assert.equal(findInvalidImageUrlError([{ id: '1', url: 'https://example.com/ok.jpg' }]), null);
+});
+
+test('buildMediaImageListPayload filters blanks and unsafe URLs and trims captions', () => {
+  const payload = buildMediaImageListPayload([
+    { id: '1', url: '  https://example.com/one.jpg  ', caption: '  Opening night  ' },
+    { id: '2', url: '   ', caption: 'Should be skipped' },
+    { id: '3', url: 'javascript:alert(1)', caption: 'Unsafe' },
+    { id: '4', url: '/images/two.jpg', caption: 'x'.repeat(250) },
+  ]);
+  assert.equal(payload.length, 2);
+  assert.equal(payload[0].url, 'https://example.com/one.jpg');
+  assert.equal(payload[0].caption, 'Opening night');
+  assert.equal(payload[1].caption?.length, 200);
+});
+
+test('buildGalleryAlbumPhotosPayload produces sequential orderIndex and clean bilingual captions', () => {
+  const photos = buildGalleryAlbumPhotosPayload([
+    { id: 'p1', url: 'https://example.com/1.jpg', captionEn: '  First  ', captionBn: ' প্রথম ' },
+    { id: 'p2', url: '', captionEn: 'Blank skipped', captionBn: '' },
+    { id: 'p3', url: '//evil.com/x.jpg', captionEn: 'Unsafe skipped', captionBn: '' },
+    { id: 'p4', url: ' https://example.com/2.jpg ', captionEn: 'Second', captionBn: 'দ্বিতীয়' },
+  ]);
+  assert.equal(photos.length, 2);
+  assert.equal(photos[0].orderIndex, 1);
+  assert.equal(photos[0].captionEn, 'First');
+  assert.equal(photos[0].captionBn, 'প্রথম');
+  assert.equal(photos[1].orderIndex, 2);
+  assert.equal(photos[1].url, 'https://example.com/2.jpg');
+});
+
+test('mergeDisplayImages preserves legacy single image and deduplicates exact URLs', () => {
+  const merged = mergeDisplayImages('https://example.com/cover.jpg', [
+    { url: 'https://example.com/cover.jpg', caption: 'Duplicate' },
+    { url: 'https://example.com/extra1.jpg', caption: 'Extra 1' },
+    { url: '  ', caption: 'Blank' },
+    { url: 'https://example.com/extra2.jpg' },
+  ]);
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].url, 'https://example.com/cover.jpg');
+  assert.equal(merged[1].url, 'https://example.com/extra1.jpg');
+  assert.equal(merged[1].caption, 'Extra 1');
+  assert.equal(merged[2].url, 'https://example.com/extra2.jpg');
+});
