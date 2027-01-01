@@ -32,6 +32,11 @@ import {
   getYouTubeThumbnailUrl,
 } from '../utils/media';
 import { RulebookDivider, SafeImage } from '../components/HeritageOrnament';
+import {
+  CulturalEdgeCurve,
+  ParchmentTopCorners,
+  SectionCornerDecor,
+} from '../components/CulturalAtmosphere';
 import type { PageRoute } from '../types';
 
 const ACTIVITY_ITEMS = [
@@ -367,23 +372,34 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {/* 2. Welcome Section (Rulebook-framed) */}
-      <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
-        <div className="bg-[#FCF9F2]/92 rulebook-outer-frame p-8 sm:p-12 text-center rounded-sm">
-          <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
-            {lang === 'bn'
-              ? 'সংস্কৃতি · শৃঙ্খলা · সৌহার্দ্য · ন্যায়বিচার'
-              : 'Culture · Discipline · Harmony · Justice'}
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-bengali-serif font-semibold text-[#641E32]">
-            {lang === 'bn' ? siteContent.welcomeHeadingBn : siteContent.welcomeHeadingEn}
-          </h2>
-          <RulebookDivider />
-          <p className="text-base sm:text-lg text-[#2D2420] max-w-3xl mx-auto leading-[1.8] font-bengali-sans">
-            {lang === 'bn' ? siteContent.welcomeBodyBn : siteContent.welcomeBodyEn}
-          </p>
+      {/* Top parchment corner motifs framing the Welcome band below the hero */}
+      <div className="relative">
+        <ParchmentTopCorners subtle />
+        {/* 2. Welcome Section (Rulebook-framed) */}
+        <section className="relative z-10 max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+        <div className="relative overflow-hidden bg-[#FCF9F2]/94 rulebook-outer-frame p-8 sm:p-12 text-center rounded-sm">
+          <SectionCornerDecor corner="floral-tr" className="hidden sm:block opacity-[0.22]" />
+          <SectionCornerDecor corner="art-bl" className="hidden sm:block opacity-[0.16] w-[140px] lg:w-[190px]" />
+          <div className="relative z-10">
+            <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+              {lang === 'bn'
+                ? 'সংস্কৃতি · শৃঙ্খলা · সৌহার্দ্য · ন্যায়বিচার'
+                : 'Culture · Discipline · Harmony · Justice'}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bengali-serif font-semibold text-[#641E32]">
+              {lang === 'bn' ? siteContent.welcomeHeadingBn : siteContent.welcomeHeadingEn}
+            </h2>
+            <RulebookDivider />
+            <p className="text-base sm:text-lg text-[#2D2420] max-w-3xl mx-auto leading-[1.8] font-bengali-sans">
+              {lang === 'bn' ? siteContent.welcomeBodyBn : siteContent.welcomeBodyEn}
+            </p>
+            <div className="mt-6 flex justify-center">
+              <CulturalEdgeCurve className="max-w-[260px]" />
+            </div>
+          </div>
         </div>
-      </section>
+        </section>
+      </div>
 
       {/* 3. About Preview (Asymmetric Editorial Split) */}
       <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
@@ -510,8 +526,10 @@ export function HomePage() {
       ) : null}
 
       {/* 4. Activities Preview */}
-      <section className="bg-[#F3EAD7]/85 border-y border-[#7B1E13]/20 py-16 sm:py-20">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8">
+      <section className="relative overflow-hidden watercolor-band border-y border-[#7B1E13]/20 py-16 sm:py-20">
+        <SectionCornerDecor corner="music-tl" className="hidden lg:block opacity-[0.18] w-[280px]" />
+        <SectionCornerDecor corner="floral-tr" className="hidden lg:block opacity-[0.26] w-[220px]" />
+        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
               {lang === 'bn'
@@ -839,18 +857,22 @@ export function HomePage() {
 
       {/* 6. Rulebook Pledge Quote */}
       <section className="max-w-5xl mx-auto px-5 sm:px-8 pb-20">
-        <div className="bg-[#FCF9F2]/95 rulebook-outer-frame px-6 py-10 sm:px-12 sm:py-12 text-center rounded-sm">
-          <p className="text-sm font-bengali-serif font-semibold text-[#7B1E13] mb-4">
-            {lang === 'bn' ? 'অভিলাষ সাংস্কৃতিক ক্লাবের মূল অঙ্গীকার' : 'Our Core Pledge'}
-          </p>
-          <blockquote className="text-xl sm:text-2xl lg:text-3xl font-bengali-serif font-medium text-[#3D1425] leading-relaxed max-w-3xl mx-auto">
-            {lang === 'bn' ? siteContent.pledgeBn : siteContent.pledgeEn}
-          </blockquote>
-          <p className="mt-5 text-xs sm:text-sm text-[#7B1E13] tracking-wide font-bengali-sans">
-            {lang === 'bn'
-              ? 'সংস্কৃতি • ঐক্য • শৃঙ্খলা • ন্যায়বিচার'
-              : 'Culture • Unity • Discipline • Justice'}
-          </p>
+        <div className="relative overflow-hidden bg-[#FCF9F2]/95 rulebook-outer-frame px-6 py-10 sm:px-12 sm:py-12 text-center rounded-sm">
+          <SectionCornerDecor corner="music-tl" className="hidden sm:block opacity-[0.13] w-[160px] lg:w-[210px]" />
+          <SectionCornerDecor corner="dance-br" className="hidden sm:block opacity-[0.13] w-[160px] lg:w-[220px]" />
+          <div className="relative z-10">
+            <p className="text-sm font-bengali-serif font-semibold text-[#7B1E13] mb-4">
+              {lang === 'bn' ? 'অভিলাষ সাংস্কৃতিক ক্লাবের মূল অঙ্গীকার' : 'Our Core Pledge'}
+            </p>
+            <blockquote className="text-xl sm:text-2xl lg:text-3xl font-bengali-serif font-medium text-[#3D1425] leading-relaxed max-w-3xl mx-auto">
+              {lang === 'bn' ? siteContent.pledgeBn : siteContent.pledgeEn}
+            </blockquote>
+            <p className="mt-5 text-xs sm:text-sm text-[#7B1E13] tracking-wide font-bengali-sans">
+              {lang === 'bn'
+                ? 'সংস্কৃতি • ঐক্য • শৃঙ্খলা • ন্যায়বিচার'
+                : 'Culture • Unity • Discipline • Justice'}
+            </p>
+          </div>
         </div>
       </section>
 
@@ -897,8 +919,34 @@ export function HomePage() {
       ) : null}
 
       {/* 8. Join Avilash CTA */}
-      <section className="bg-[#641E32] text-[#F8F3E9] py-20 border-t-2 border-[#C6A15B]/70">
-        <div className="max-w-4xl mx-auto px-5 sm:px-8 text-center">
+      <section className="relative overflow-hidden bg-[#641E32] text-[#F8F3E9] py-20 border-t-2 border-[#C6A15B]/70">
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage:
+              'radial-gradient(ellipse 46% 85% at 8% 18%, rgba(162, 46, 98, 0.34), transparent 70%), radial-gradient(ellipse 44% 85% at 92% 85%, rgba(198, 161, 91, 0.24), transparent 68%)',
+          }}
+          aria-hidden="true"
+        />
+        <svg
+          viewBox="0 0 260 120"
+          fill="none"
+          aria-hidden="true"
+          className="hidden sm:block pointer-events-none absolute -top-2 -left-2 w-48 opacity-[0.24]"
+        >
+          <path d="M0 16C58 22 104 42 152 88" stroke="#E7CD91" strokeWidth="1.2" />
+          <path d="M0 34C50 40 94 58 134 102" stroke="#C6A15B" strokeWidth="0.9" strokeDasharray="4 4" />
+        </svg>
+        <svg
+          viewBox="0 0 260 120"
+          fill="none"
+          aria-hidden="true"
+          className="hidden sm:block pointer-events-none absolute -bottom-2 -right-2 w-48 opacity-[0.24]"
+        >
+          <path d="M260 104C202 98 156 78 108 32" stroke="#E7CD91" strokeWidth="1.2" />
+          <path d="M260 86C210 80 166 62 126 18" stroke="#C6A15B" strokeWidth="0.9" strokeDasharray="4 4" />
+        </svg>
+        <div className="relative z-10 max-w-4xl mx-auto px-5 sm:px-8 text-center">
           <p className="text-xs tracking-[0.2em] text-[#E7CD91] mb-4">
             {lang === 'bn'
               ? siteContent.ctaKickerBn || 'সদস্যপদ আবেদন'

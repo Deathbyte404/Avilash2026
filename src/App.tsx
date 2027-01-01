@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AvilashWatermark } from './components/HeritageOrnament';
+import { ParchmentBottomCorners } from './components/CulturalAtmosphere';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { SearchModal } from './components/SearchModal';
@@ -104,12 +105,16 @@ function AppShell() {
         lang === 'bn' ? 'lang-bn' : ''
       }`}
     >
-      {/* Centered Official Avilash Logo Watermark (~20% opacity, non-blocking) */}
+      {/* Centered Official Avilash Logo Watermark (unchanged, non-blocking) */}
       <AvilashWatermark />
 
       <Navbar />
       <SearchModal />
-      <main className="flex-1 relative z-10">{renderPage()}</main>
+      <main className="flex-1 relative z-10 overflow-x-clip">
+        <div className="relative z-10">{renderPage()}</div>
+        {/* Bottom-left palette/brushes & bottom-right classical dancer/masks resting cleanly above footer */}
+        <ParchmentBottomCorners route={route} />
+      </main>
       <Footer />
     </div>
   );
