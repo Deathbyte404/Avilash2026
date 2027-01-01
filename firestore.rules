@@ -265,6 +265,7 @@ service cloud.firestore {
         && isOptStrField(data, 'photoUrl', 2000)
         && isOptListField(data, 'images', 30)
         && data.orderIndex is number
+        && isOptBoolField(data, 'featured')
         && isOptBoolField(data, 'isPlaceholder')
         && data.published is bool
         && isOptTimestampField(data, 'createdAt')
@@ -278,9 +279,53 @@ service cloud.firestore {
         && isStr(data.dateLabel, 2, 80)
         && isOptStrField(data, 'descriptionEn', 4000)
         && isOptStrField(data, 'descriptionBn', 4000)
+        && isOptStrField(data, 'fullDetailsEn', 12000)
+        && isOptStrField(data, 'fullDetailsBn', 12000)
         && isOptStrField(data, 'imageUrl', 2000)
         && isOptListField(data, 'images', 30)
         && isOptBoolField(data, 'isSample')
+        && data.published is bool
+        && isOptTimestampField(data, 'createdAt')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOfficialThing(data) {
+      return isStr(data.titleEn, 2, 240)
+        && isStr(data.titleBn, 2, 280)
+        && data.category in [
+          'Official Song', 'Song Lyrics', 'Music Release', 'Official Poem',
+          'Cultural Publication', 'Official Announcement', 'Creative Work'
+        ]
+        && isStr(data.dateLabel, 2, 80)
+        && isOptStrField(data, 'descriptionEn', 3000)
+        && isOptStrField(data, 'descriptionBn', 3000)
+        && isOptStrField(data, 'lyricsOrContentEn', 30000)
+        && isOptStrField(data, 'lyricsOrContentBn', 30000)
+        && isOptStrField(data, 'imageUrl', 2000)
+        && isOptListField(data, 'images', 30)
+        && isOptStrField(data, 'audioUrl', 2000)
+        && isOptStrField(data, 'videoUrl', 2000)
+        && data.orderIndex is number
+        && isOptBoolField(data, 'featured')
+        && data.published is bool
+        && isOptTimestampField(data, 'createdAt')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return isStr(data.titleEn, 2, 240)
+        && isStr(data.titleBn, 2, 280)
+        && data.category in [
+          'Official Videos', 'Performances', 'Event Recordings',
+          'Promotional', 'Rehearsals', 'Cultural Clips'
+        ]
+        && isOptStrField(data, 'descriptionEn', 3000)
+        && isOptStrField(data, 'descriptionBn', 3000)
+        && isStr(data.videoUrl, 4, 2000)
+        && isOptStrField(data, 'thumbnailUrl', 2000)
+        && isOptStrField(data, 'dateLabel', 80)
+        && data.orderIndex is number
+        && isOptBoolField(data, 'featured')
         && data.published is bool
         && isOptTimestampField(data, 'createdAt')
         && data.updatedAt is timestamp;
@@ -300,6 +345,8 @@ service cloud.firestore {
         && isOptStrField(data, 'aboutPreviewImageUrl', 2000)
         && isOptStrField(data, 'aboutImageUrl', 2000)
         && isOptListField(data, 'heroImages', 20)
+        && isOptBoolField(data, 'heroSlideshowEnabled')
+        && (!('heroSlideDurationSec' in data) || (data.heroSlideDurationSec is number && data.heroSlideDurationSec >= 1 && data.heroSlideDurationSec <= 30))
         && isOptListField(data, 'aboutPreviewImages', 20)
         && isOptListField(data, 'aboutImages', 20)
         && isOptStrField(data, 'officialEmail', 240)
@@ -671,7 +718,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
-          'bioEn', 'bioBn', 'photoUrl', 'images', 'orderIndex', 'isPlaceholder', 'published', 'createdAt', 'updatedAt'
+          'bioEn', 'bioBn', 'photoUrl', 'images', 'orderIndex', 'featured', 'isPlaceholder', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -680,7 +727,7 @@ service cloud.firestore {
         && isValidTeamProfile(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
-          'bioEn', 'bioBn', 'photoUrl', 'images', 'orderIndex', 'isPlaceholder', 'published', 'updatedAt'
+          'bioEn', 'bioBn', 'photoUrl', 'images', 'orderIndex', 'featured', 'isPlaceholder', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
@@ -699,7 +746,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
-          'imageUrl', 'images', 'isSample', 'published', 'createdAt', 'updatedAt'
+          'fullDetailsEn', 'fullDetailsBn', 'imageUrl', 'images', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -708,11 +755,69 @@ service cloud.firestore {
         && isValidAchievement(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
-          'imageUrl', 'images', 'isSample', 'published', 'updatedAt'
+          'fullDetailsEn', 'fullDetailsBn', 'imageUrl', 'images', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(achievementId) && isAdmin();
+    }
+
+    // 8b. Official Things (Official Song, Lyrics, Music Releases, Poems, Publications)
+    match /officialThings/{itemId} {
+      allow get: if isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(itemId)
+        && isAdmin()
+        && isValidOfficialThing(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'orderIndex', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
+          'lyricsOrContentEn', 'lyricsOrContentBn', 'imageUrl', 'images', 'audioUrl', 'videoUrl',
+          'orderIndex', 'featured', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isAdmin()
+        && isValidOfficialThing(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
+          'lyricsOrContentEn', 'lyricsOrContentBn', 'imageUrl', 'images', 'audioUrl', 'videoUrl',
+          'orderIndex', 'featured', 'published', 'updatedAt'
+        ])
+        && createdAtUnchanged()
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 8c. Videos (Separate from Hero background)
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(videoId)
+        && isAdmin()
+        && isValidVideo(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'category', 'videoUrl', 'orderIndex', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'descriptionEn', 'descriptionBn',
+          'videoUrl', 'thumbnailUrl', 'dateLabel', 'orderIndex', 'featured', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId)
+        && isAdmin()
+        && isValidVideo(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'category', 'descriptionEn', 'descriptionBn',
+          'videoUrl', 'thumbnailUrl', 'dateLabel', 'orderIndex', 'featured', 'published', 'updatedAt'
+        ])
+        && createdAtUnchanged()
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(videoId) && isAdmin();
     }
 
     // 9. Editable Website Content (CMS Singleton)

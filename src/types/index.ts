@@ -8,6 +8,8 @@ export type PageRoute =
   | '/events'
   | '/articles'
   | '/gallery'
+  | '/official-things'
+  | '/videos'
   | '/team'
   | '/achievements'
   | '/notices'
@@ -235,6 +237,7 @@ export interface TeamProfile {
   photoUrl: string;
   images?: MediaImageItem[];
   orderIndex: number;
+  featured?: boolean;
   isPlaceholder: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -256,9 +259,66 @@ export interface AchievementItem {
   dateLabel: string;
   descriptionEn: string;
   descriptionBn: string;
+  fullDetailsEn?: string;
+  fullDetailsBn?: string;
   imageUrl: string;
   images?: MediaImageItem[];
   isSample: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type OfficialThingCategory =
+  | 'Official Song'
+  | 'Song Lyrics'
+  | 'Music Release'
+  | 'Official Poem'
+  | 'Cultural Publication'
+  | 'Official Announcement'
+  | 'Creative Work';
+
+export interface OfficialThingItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: OfficialThingCategory;
+  dateLabel: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  lyricsOrContentEn?: string;
+  lyricsOrContentBn?: string;
+  imageUrl: string;
+  images?: MediaImageItem[];
+  audioUrl?: string;
+  videoUrl?: string;
+  orderIndex: number;
+  featured?: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type VideoCategory =
+  | 'Official Videos'
+  | 'Performances'
+  | 'Event Recordings'
+  | 'Promotional'
+  | 'Rehearsals'
+  | 'Cultural Clips';
+
+export interface VideoItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: VideoCategory;
+  descriptionEn: string;
+  descriptionBn: string;
+  videoUrl: string;
+  thumbnailUrl: string;
+  dateLabel?: string;
+  orderIndex: number;
+  featured?: boolean;
   published: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -276,6 +336,8 @@ export interface SiteContent {
   heroDescriptionBn: string;
   heroImageUrl: string;
   heroImages?: MediaImageItem[];
+  heroSlideshowEnabled?: boolean;
+  heroSlideDurationSec?: number;
   heroPrimaryBtnEn?: string;
   heroPrimaryBtnBn?: string;
   heroPrimaryBtnRoute?: string;
@@ -314,6 +376,15 @@ export interface SiteContent {
   showFeaturedEvents?: boolean;
   showFeaturedArticles?: boolean;
   showFeaturedDepartments?: boolean;
+  showTeamPreview?: boolean;
+  teamPreviewHeadingEn?: string;
+  teamPreviewHeadingBn?: string;
+  showOfficialThingsPreview?: boolean;
+  officialThingsPreviewHeadingEn?: string;
+  officialThingsPreviewHeadingBn?: string;
+  showVideosPreview?: boolean;
+  videosPreviewHeadingEn?: string;
+  videosPreviewHeadingBn?: string;
   // About Page
   aboutHeroKickerEn?: string;
   aboutHeroKickerBn?: string;

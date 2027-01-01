@@ -14,7 +14,7 @@ interface SearchResult {
 }
 
 export function SearchModal() {
-  const { searchOpen, setSearchOpen, navigate, departments, events, articles, notices, achievements, lang } = useApp();
+  const { searchOpen, setSearchOpen, navigate, departments, events, articles, notices, achievements, officialThings, videos, lang } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -116,6 +116,40 @@ export function SearchModal() {
       }
     });
 
+    officialThings.forEach((item) => {
+      if (
+        item.titleEn.toLowerCase().includes(q) ||
+        item.titleBn.includes(q) ||
+        item.descriptionEn.toLowerCase().includes(q) ||
+        (item.lyricsOrContentEn || '').toLowerCase().includes(q) ||
+        (item.lyricsOrContentBn || '').includes(q) ||
+        item.category.toLowerCase().includes(q)
+      ) {
+        items.push({
+          title: lang === 'bn' ? item.titleBn : item.titleEn,
+          subtitle: `${item.category} · ${item.dateLabel}`,
+          category: lang === 'bn' ? 'অফিসিয়াল' : 'Official Things',
+          route: '/official-things',
+        });
+      }
+    });
+
+    videos.forEach((vid) => {
+      if (
+        vid.titleEn.toLowerCase().includes(q) ||
+        vid.titleBn.includes(q) ||
+        vid.descriptionEn.toLowerCase().includes(q) ||
+        vid.category.toLowerCase().includes(q)
+      ) {
+        items.push({
+          title: lang === 'bn' ? vid.titleBn : vid.titleEn,
+          subtitle: vid.category,
+          category: lang === 'bn' ? 'ভিডিও' : 'Video',
+          route: '/videos',
+        });
+      }
+    });
+
     RULEBOOK_CHAPTERS.forEach((ch) => {
       ch.rules.forEach((r) => {
         if (r.textBn.includes(q) || r.textEn.toLowerCase().includes(q)) {
@@ -129,8 +163,8 @@ export function SearchModal() {
       });
     });
 
-    return items.slice(0, 12);
-  }, [query, departments, events, articles, notices, achievements, lang]);
+    return items.slice(0, 14);
+  }, [query, departments, events, articles, notices, achievements, officialThings, videos, lang]);
 
   if (!searchOpen || typeof document === 'undefined') return null;
 

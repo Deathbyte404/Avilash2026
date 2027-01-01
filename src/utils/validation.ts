@@ -379,6 +379,8 @@ export const EDITABLE_LINK_ROUTES = [
   { label: 'Events (/events)', value: '/events' },
   { label: 'Articles (/articles)', value: '/articles' },
   { label: 'Gallery (/gallery)', value: '/gallery' },
+  { label: 'Official Things (/official-things)', value: '/official-things' },
+  { label: 'Videos (/videos)', value: '/videos' },
   { label: 'Team (/team)', value: '/team' },
   { label: 'Achievements (/achievements)', value: '/achievements' },
   { label: 'Notices (/notices)', value: '/notices' },

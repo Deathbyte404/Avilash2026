@@ -42,7 +42,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     'Welcome to Avilash — the official cultural club of Dinajpur Zilla School, bringing together young minds through creativity, artistic expression, and cultural excellence.',
   heroDescriptionBn:
     'দিনাজপুর জিলা স্কুলের অফিসিয়াল সাংস্কৃতিক ক্লাব অভিলাষে স্বাগতম। সৃজনশীলতা, শৈল্পিক চর্চা ও সাংস্কৃতিক উৎকর্ষের মাধ্যমে শিক্ষার্থীদের প্রতিভা বিকাশের একটি সম্মানজনক মঞ্চ।',
-  heroImageUrl: CULTURAL_IMAGES.hero,
+  heroImageUrl: '',
+  heroImages: [],
+  heroSlideshowEnabled: true,
+  heroSlideDurationSec: 3,
   heroPrimaryBtnEn: 'Become a Member',
   heroPrimaryBtnBn: 'সদস্য হোন',
   heroPrimaryBtnRoute: '/join',

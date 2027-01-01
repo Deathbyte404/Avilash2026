@@ -21,7 +21,8 @@ import {
 } from '../components/HeritageOrnament';
 import { mergeDisplayImages } from '../utils/imageUrls';
 import { TeamMemberModal } from '../components/TeamMemberModal';
-import type { NoticeCategory, TeamGroup } from '../types';
+import { AppModal } from '../components/ui/AppModal';
+import type { AchievementItem, NoticeCategory, TeamGroup } from '../types';
 
 export function TeamPage() {
   const { lang, team } = useApp();
@@ -166,6 +167,10 @@ export function TeamPage() {
 
 export function AchievementsPage() {
   const { lang, achievements } = useApp();
+  const [selectedAchievementId, setSelectedAchievementId] = useState<string | null>(null);
+  const selectedAchievement: AchievementItem | null = selectedAchievementId
+    ? achievements.find((a) => a.id === selectedAchievementId) ?? null
+    : null;
 
   return (
     <div className="relative z-10">
@@ -193,63 +198,142 @@ export function AchievementsPage() {
             </p>
           </div>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {achievements.map((ach) => (
-            <article
-              key={ach.id}
-              className="bg-[#FCF9F2]/95 border border-[#7B1E13]/25 rounded-sm overflow-hidden flex flex-col"
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {achievements.map((ach) => (
+              <article
+                key={ach.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedAchievementId(ach.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedAchievementId(ach.id);
+                  }
+                }}
+                className="group bg-[#FCF9F2]/95 border border-[#7B1E13]/25 hover:border-[#641E32] hover:shadow-md rounded-sm overflow-hidden flex flex-col cursor-pointer transition-all"
+              >
+                <div className="aspect-[16/10] bg-[#3D1425] overflow-hidden">
+                  <SafeImage
+                    src={ach.imageUrl}
+                    alt={ach.titleEn}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    fallbackTitle={ach.titleEn}
+                  />
+                </div>
+                <div className="p-5 flex-1 flex flex-col">
+                  <div className="flex items-center gap-2 text-xs text-[#7B1E13] mb-2">
+                    <Award className="w-4 h-4 text-[#C6A15B]" />
+                    <span>{ach.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{ach.dateLabel}</span>
+                  </div>
+                  <h2 className="text-lg font-serif-display font-semibold text-[#202020] group-hover:text-[#641E32] transition-colors mb-2 leading-snug">
+                    {lang === 'bn' ? ach.titleBn : ach.titleEn}
+                  </h2>
+                  <p className="text-sm text-[#4A3B35] leading-relaxed line-clamp-3 flex-1">
+                    {lang === 'bn' ? ach.descriptionBn : ach.descriptionEn}
+                  </p>
+                  <p className="mt-4 pt-3 border-t border-[#7B1E13]/15 text-xs font-semibold text-[#641E32] group-hover:underline underline-offset-4">
+                    {lang === 'bn' ? 'বিস্তারিত দেখুন →' : 'View Full Details →'}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <AppModal
+        open={Boolean(selectedAchievement)}
+        onClose={() => setSelectedAchievementId(null)}
+        size="lg"
+        headerVariant="maroon"
+        subtitle={
+          selectedAchievement
+            ? `${selectedAchievement.category} · ${selectedAchievement.dateLabel}`
+            : undefined
+        }
+        title={
+          selectedAchievement
+            ? lang === 'bn'
+              ? selectedAchievement.titleBn
+              : selectedAchievement.titleEn
+            : ''
+        }
+        footer={
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setSelectedAchievementId(null)}
+              className="px-5 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md cursor-pointer"
             >
-              <div className="aspect-[16/9] bg-[#3D1425] overflow-hidden">
+              {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
+            </button>
+          </div>
+        }
+      >
+        {selectedAchievement ? (
+          <div className="space-y-5">
+            {selectedAchievement.imageUrl ? (
+              <div className="overflow-hidden rounded-sm border border-[#7B1E13]/25 bg-[#3D1425]">
                 <SafeImage
-                  src={ach.imageUrl}
-                  alt={ach.titleEn}
-                  className="w-full h-full object-cover"
-                  fallbackTitle={ach.titleEn}
+                  src={selectedAchievement.imageUrl}
+                  alt={selectedAchievement.titleEn}
+                  className="w-full max-h-[380px] object-contain bg-[#260B15]"
+                  fallbackTitle={selectedAchievement.titleEn}
                 />
               </div>
-              <div className="p-6 flex-1 flex flex-col">
-                <div className="flex items-center gap-2 text-xs text-[#7B1E13] mb-2">
-                  <Award className="w-4 h-4 text-[#C6A15B]" />
-                  <span>{ach.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{ach.dateLabel}</span>
-                </div>
-                <h2 className="text-xl font-serif-display font-semibold text-[#202020] mb-2">
-                  {lang === 'bn' ? ach.titleBn : ach.titleEn}
-                </h2>
-                <p className="text-sm text-[#4A3B35] leading-relaxed">
-                  {lang === 'bn' ? ach.descriptionBn : ach.descriptionEn}
-                </p>
-                {(() => {
-                  const extra = mergeDisplayImages(ach.imageUrl, ach.images).slice(
-                    ach.imageUrl ? 1 : 0
-                  );
-                  if (extra.length === 0) return null;
-                  return (
-                    <div className="mt-4 pt-4 border-t border-[#7B1E13]/15 grid grid-cols-3 sm:grid-cols-4 gap-2">
-                      {extra.map((img, i) => (
-                        <figure
-                          key={`${ach.id}-extra-${i}`}
-                          className="aspect-[4/3] overflow-hidden rounded-sm border border-[#7B1E13]/20 bg-[#3D1425]"
-                          title={img.caption || `${ach.titleEn} photo ${i + 1}`}
-                        >
+            ) : null}
+
+            <div className="space-y-3 text-sm sm:text-base text-[#2D2420] leading-[1.85] whitespace-pre-line">
+              <p>
+                {lang === 'bn'
+                  ? selectedAchievement.fullDetailsBn || selectedAchievement.descriptionBn
+                  : selectedAchievement.fullDetailsEn || selectedAchievement.descriptionEn}
+              </p>
+            </div>
+
+            {(() => {
+              const extra = mergeDisplayImages(
+                selectedAchievement.imageUrl,
+                selectedAchievement.images
+              ).slice(selectedAchievement.imageUrl ? 1 : 0);
+              if (extra.length === 0) return null;
+              return (
+                <div className="space-y-2 pt-3 border-t border-[#7B1E13]/15">
+                  <p className="text-xs font-semibold text-[#7B1E13] uppercase tracking-wider">
+                    {lang === 'bn' ? 'সংযুক্ত ছবি ও সনদপত্র' : 'Related Photos & Certificates'}
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {extra.map((img, i) => (
+                      <figure
+                        key={`${selectedAchievement.id}-extra-${i}`}
+                        className="overflow-hidden rounded-sm border border-[#7B1E13]/20 bg-[#FCF9F2]"
+                        title={img.caption || `${selectedAchievement.titleEn} photo ${i + 1}`}
+                      >
+                        <div className="aspect-[4/3] bg-[#3D1425]">
                           <SafeImage
                             src={img.url}
-                            alt={img.caption || `${ach.titleEn} photo ${i + 1}`}
+                            alt={img.caption || `${selectedAchievement.titleEn} photo ${i + 1}`}
                             className="w-full h-full object-cover"
                             fallbackTitle=""
                           />
-                        </figure>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-            </article>
-          ))}
-        </div>
-        )}
-      </div>
+                        </div>
+                        {img.caption ? (
+                          <figcaption className="p-2 text-[11px] text-[#4A3B35]">
+                            {img.caption}
+                          </figcaption>
+                        ) : null}
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        ) : null}
+      </AppModal>
     </div>
   );
 }

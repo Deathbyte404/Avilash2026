@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -6,15 +6,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Drama,
+  Film,
+  Headphones,
   Music,
   Mic2,
   Palette,
+  Play,
   Presentation,
   Sparkles,
   Calendar,
   Bell,
   User,
   UserCheck,
+  UserCircle2,
   Users,
   Images,
 } from 'lucide-react';
@@ -22,6 +26,11 @@ import { useApp } from '../context/AppContext';
 import { CULTURAL_IMAGES } from '../data/seedData';
 import { sanitizeInternalRoute } from '../utils/validation';
 import { mergeDisplayImages } from '../utils/imageUrls';
+import {
+  buildHeroSlides,
+  clampHeroSlideDuration,
+  getYouTubeThumbnailUrl,
+} from '../utils/media';
 import { RulebookDivider, SafeImage } from '../components/HeritageOrnament';
 import type { PageRoute } from '../types';
 
@@ -92,12 +101,43 @@ const ACTIVITY_ITEMS = [
 ];
 
 export function HomePage() {
-  const { lang, navigate, siteContent, departments, events, articles, notices, memberSession } = useApp();
+  const {
+    lang,
+    navigate,
+    siteContent,
+    departments,
+    events,
+    articles,
+    notices,
+    team,
+    officialThings,
+    videos,
+    memberSession,
+  } = useApp();
   const isApprovedMember = memberSession?.status === 'approved' && Boolean(memberSession.displayName);
 
   const featuredEvents = events.slice(0, 3);
   const featuredArticles = articles.slice(0, 3);
   const latestNotice = notices[0];
+
+  // Compact homepage previews using real Firestore records only
+  const previewTeam = useMemo(() => {
+    const flagged = team.filter((m) => m.featured);
+    const list = flagged.length > 0 ? flagged : team;
+    return list.slice(0, 4);
+  }, [team]);
+
+  const previewOfficialThings = useMemo(() => {
+    const flagged = officialThings.filter((item) => item.featured);
+    const list = flagged.length > 0 ? flagged : officialThings;
+    return list.slice(0, 3);
+  }, [officialThings]);
+
+  const previewVideos = useMemo(() => {
+    const flagged = videos.filter((vid) => vid.featured);
+    const list = flagged.length > 0 ? flagged : videos;
+    return list.slice(0, 3);
+  }, [videos]);
 
   const primaryRoute = sanitizeInternalRoute(siteContent.heroPrimaryBtnRoute, '/join') as PageRoute;
   const secondaryRoute = sanitizeInternalRoute(siteContent.heroSecondaryBtnRoute, '/about') as PageRoute;
@@ -105,20 +145,44 @@ export function HomePage() {
 
   const promoText = lang === 'bn' ? siteContent.promoTextBn : siteContent.promoTextEn;
 
+  // Image-only hero slides (no AI default image flash)
   const heroSlides = useMemo(
-    () =>
-      mergeDisplayImages(
-        siteContent.heroImageUrl || CULTURAL_IMAGES.hero,
-        siteContent.heroImages
-      ),
+    () => buildHeroSlides(siteContent.heroImageUrl, siteContent.heroImages),
     [siteContent.heroImageUrl, siteContent.heroImages]
   );
+  const slideshowEnabled = siteContent.heroSlideshowEnabled !== false;
+  const slideDurationMs = clampHeroSlideDuration(siteContent.heroSlideDurationSec) * 1000;
+
   const [heroSlideIdx, setHeroSlideIdx] = useState(0);
+  const [loadedHeroUrls, setLoadedHeroUrls] = useState<Record<string, boolean>>({});
   const safeHeroIdx = heroSlides.length > 0 ? heroSlideIdx % heroSlides.length : 0;
-  const activeHeroSlide = heroSlides[safeHeroIdx] || {
-    url: CULTURAL_IMAGES.hero,
-    caption: undefined,
-  };
+
+  // Preload configured hero images so crossfades are smooth and flicker-free
+  useEffect(() => {
+    if (heroSlides.length === 0) return;
+    let active = true;
+    heroSlides.forEach((slide) => {
+      if (!slide.url) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!active) return;
+        setLoadedHeroUrls((prev) => (prev[slide.url] ? prev : { ...prev, [slide.url]: true }));
+      };
+      img.src = slide.url;
+    });
+    return () => {
+      active = false;
+    };
+  }, [heroSlides]);
+
+  // Automatic continuous slideshow when enabled and multiple images exist
+  useEffect(() => {
+    if (!slideshowEnabled || heroSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setHeroSlideIdx((prev) => (prev + 1) % heroSlides.length);
+    }, slideDurationMs);
+    return () => window.clearInterval(timer);
+  }, [slideshowEnabled, heroSlides.length, slideDurationMs]);
 
   const aboutPreviewExtras = useMemo(
     () =>
@@ -131,14 +195,33 @@ export function HomePage() {
 
   return (
     <div className="relative z-10">
-      {/* 1. Cinematic Hero Section */}
+      {/* 1. Cinematic Hero Section (Automatic Image Slideshow Only) */}
       <section className="relative min-h-[76vh] sm:min-h-[82vh] flex items-center bg-[#2A0E19] text-[#F8F3E9] overflow-hidden border-b-2 border-[#C6A15B]/70">
-        <SafeImage
-          src={activeHeroSlide.url}
-          alt={activeHeroSlide.caption || 'Avilash Cultural Club auditorium stage'}
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-55 transition-opacity duration-500"
-          fallbackTitle="AVILASH Cultural Stage"
-        />
+        {heroSlides.length > 0 ? (
+          <div className="absolute inset-0" aria-hidden="true">
+            {heroSlides.map((slide, idx) => {
+              const isActive = idx === safeHeroIdx;
+              const isLoaded = Boolean(loadedHeroUrls[slide.url]);
+              return (
+                <img
+                  key={`${slide.url}-${idx}`}
+                  src={slide.url}
+                  alt={slide.caption || 'Avilash Cultural Club stage'}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  onLoad={() =>
+                    setLoadedHeroUrls((prev) =>
+                      prev[slide.url] ? prev : { ...prev, [slide.url]: true }
+                    )
+                  }
+                  className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ease-in-out ${
+                    isActive && isLoaded ? 'opacity-55' : 'opacity-0'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        ) : null}
         <div
           className="absolute inset-0 bg-gradient-to-t from-[#260B15]/95 via-[#3D1425]/65 to-[#260B15]/50"
           aria-hidden="true"
@@ -166,7 +249,7 @@ export function HomePage() {
             <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
               {heroSlides.map((slide, idx) => (
                 <button
-                  key={`${slide.url}-${idx}`}
+                  key={`dot-${slide.url}-${idx}`}
                   type="button"
                   onClick={() => setHeroSlideIdx(idx)}
                   aria-label={`Show hero image ${idx + 1}`}
@@ -369,6 +452,63 @@ export function HomePage() {
         </div>
       </section>
 
+      {/* 3b. Compact Team Preview (real Firestore records only: photo, name, position) */}
+      {siteContent.showTeamPreview !== false && previewTeam.length > 0 ? (
+        <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+                {lang === 'bn' ? 'নেতৃত্ব ও সদস্য' : 'People Behind Avilash'}
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold text-[#3D1425]">
+                {lang === 'bn'
+                  ? siteContent.teamPreviewHeadingBn || 'আমাদের দল'
+                  : siteContent.teamPreviewHeadingEn || 'Meet Our Team'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/team')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              {lang === 'bn' ? 'আমাদের দল দেখুন' : 'Meet Our Team'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
+            {previewTeam.map((member) => (
+              <button
+                key={member.id}
+                type="button"
+                onClick={() => navigate('/team')}
+                className="text-center bg-[#FCF9F2]/95 border border-[#7B1E13]/20 hover:border-[#641E32] rounded-sm overflow-hidden transition-colors cursor-pointer group flex flex-col"
+              >
+                <div className="aspect-[4/4] w-full bg-[#3D1425] overflow-hidden flex items-center justify-center">
+                  {member.photoUrl ? (
+                    <SafeImage
+                      src={member.photoUrl}
+                      alt={member.nameEn}
+                      className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                      fallbackTitle={member.nameEn}
+                    />
+                  ) : (
+                    <UserCircle2 className="w-16 h-16 text-[#E7CD91]/60" />
+                  )}
+                </div>
+                <div className="p-4 flex-1 flex flex-col justify-center">
+                  <h3 className="text-base font-serif-display font-semibold text-[#202020] leading-snug">
+                    {lang === 'bn' ? member.nameBn : member.nameEn}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-[#7B1E13]">
+                    {lang === 'bn' ? member.roleBn : member.roleEn}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {/* 4. Activities Preview */}
       <section className="bg-[#F3EAD7]/85 border-y border-[#7B1E13]/20 py-16 sm:py-20">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
@@ -412,6 +552,152 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 4b. Compact Official Things Preview */}
+      {siteContent.showOfficialThingsPreview !== false && previewOfficialThings.length > 0 ? (
+        <section className="max-w-7xl mx-auto px-5 sm:px-8 pt-16 sm:pt-20">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+                {lang === 'bn' ? 'দাপ্তরিক প্রকাশনা ও সংগীত' : 'Official Archive'}
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold text-[#3D1425]">
+                {lang === 'bn'
+                  ? siteContent.officialThingsPreviewHeadingBn || 'অফিশিয়াল বিষয়সমূহ'
+                  : siteContent.officialThingsPreviewHeadingEn || 'Official Things'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/official-things')}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#641E32] hover:text-[#3D1425] cursor-pointer"
+            >
+              {lang === 'bn' ? 'সবগুলো দেখুন' : 'View All Official Things'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {previewOfficialThings.map((item) => (
+              <article
+                key={item.id}
+                className="bg-[#FCF9F2]/95 border border-[#7B1E13]/20 rounded-sm overflow-hidden flex flex-col"
+              >
+                <div className="aspect-[16/10] bg-[#3D1425] overflow-hidden flex items-center justify-center">
+                  {item.imageUrl ? (
+                    <SafeImage
+                      src={item.imageUrl}
+                      alt={item.titleEn}
+                      className="w-full h-full object-cover"
+                      fallbackTitle={item.titleEn}
+                    />
+                  ) : (
+                    <Music className="w-12 h-12 text-[#E7CD91]/65" />
+                  )}
+                </div>
+                <div className="p-5 flex-1 flex flex-col">
+                  <p className="text-xs text-[#7B1E13] font-medium mb-1.5">{item.category}</p>
+                  <h3 className="text-lg font-serif-display font-semibold text-[#202020] mb-2 leading-snug">
+                    {lang === 'bn' ? item.titleBn : item.titleEn}
+                  </h3>
+                  <p className="text-sm text-[#4A3B35] leading-relaxed line-clamp-2 flex-1">
+                    {lang === 'bn' ? item.descriptionBn : item.descriptionEn}
+                  </p>
+                  <div className="mt-4 pt-3 border-t border-[#7B1E13]/15">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/official-things')}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#641E32] hover:text-[#3D1425] cursor-pointer"
+                    >
+                      {item.audioUrl ? (
+                        <Headphones className="w-3.5 h-3.5" />
+                      ) : (
+                        <BookOpen className="w-3.5 h-3.5" />
+                      )}
+                      {item.audioUrl
+                        ? lang === 'bn'
+                          ? 'এখনই শুনুন'
+                          : 'Listen Now'
+                        : lang === 'bn'
+                        ? 'বিস্তারিত দেখুন'
+                        : 'View Details'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* 4c. Compact Videos Preview (Separate from Hero Slideshow) */}
+      {siteContent.showVideosPreview !== false && previewVideos.length > 0 ? (
+        <section className="max-w-7xl mx-auto px-5 sm:px-8 pt-16 sm:pt-20">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+                {lang === 'bn' ? 'মঞ্চ পরিবেশনা ও রেকর্ড' : 'Performances & Highlights'}
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold text-[#3D1425]">
+                {lang === 'bn'
+                  ? siteContent.videosPreviewHeadingBn || 'নির্বাচিত ভিডিওসমূহ'
+                  : siteContent.videosPreviewHeadingEn || 'Featured Videos'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/videos')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#641E32] text-[#F8F3E9] hover:bg-[#3D1425] rounded-md transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              {lang === 'bn' ? 'সকল ভিডিও দেখুন' : 'Explore All Videos'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {previewVideos.map((vid) => {
+              const thumb = vid.thumbnailUrl || getYouTubeThumbnailUrl(vid.videoUrl);
+              return (
+                <button
+                  key={vid.id}
+                  type="button"
+                  onClick={() => navigate('/videos')}
+                  className="text-left bg-[#FCF9F2]/95 border border-[#7B1E13]/20 hover:border-[#641E32] rounded-sm overflow-hidden flex flex-col group cursor-pointer transition-colors"
+                >
+                  <div className="relative aspect-video bg-[#260B15] overflow-hidden flex items-center justify-center">
+                    {thumb ? (
+                      <SafeImage
+                        src={thumb}
+                        alt={vid.titleEn}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        fallbackTitle={vid.titleEn}
+                      />
+                    ) : (
+                      <Film className="w-12 h-12 text-[#E7CD91]/60" />
+                    )}
+                    <div
+                      className="absolute inset-0 bg-[#260B15]/35 group-hover:bg-[#260B15]/45 transition-colors flex items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <span className="w-12 h-12 rounded-full bg-[#C6A15B] text-[#260B15] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col">
+                    <h3 className="text-lg font-serif-display font-semibold text-[#202020] mb-1.5 leading-snug">
+                      {lang === 'bn' ? vid.titleBn : vid.titleEn}
+                    </h3>
+                    <p className="text-sm text-[#4A3B35] leading-relaxed line-clamp-2 flex-1">
+                      {lang === 'bn' ? vid.descriptionBn : vid.descriptionEn}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {/* 5. Featured Events Preview */}
       {siteContent.showFeaturedEvents !== false && featuredEvents.length > 0 ? (

@@ -54,8 +54,10 @@ import type {
   MemberLifecycleStatus,
   MembershipApplication,
   NoticeItem,
+  OfficialThingItem,
   SiteContent,
   TeamProfile,
+  VideoItem,
 } from '../types';
 
 function makeDocId(prefix: string): string {
@@ -200,6 +202,33 @@ export async function fetchPublishedGalleryAlbums(): Promise<GalleryAlbum[]> {
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GalleryAlbum, 'id'>) }));
   } catch (error) {
     console.warn('Gallery albums fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedOfficialThings(): Promise<OfficialThingItem[]> {
+  try {
+    const q = query(collection(db, 'officialThings'), where('published', '==', true), limit(60));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<OfficialThingItem, 'id'>),
+    }));
+    return items.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
+  } catch (error) {
+    console.warn('Official things fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedVideos(): Promise<VideoItem[]> {
+  try {
+    const q = query(collection(db, 'videos'), where('published', '==', true), limit(60));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<VideoItem, 'id'>) }));
+    return items.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
+  } catch (error) {
+    console.warn('Videos fallback:', error);
     return [];
   }
 }

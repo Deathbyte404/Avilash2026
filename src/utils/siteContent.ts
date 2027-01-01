@@ -10,6 +10,10 @@ const SITE_CONTENT_BOOLEAN_KEYS = [
   'showFeaturedEvents',
   'showFeaturedArticles',
   'showFeaturedDepartments',
+  'heroSlideshowEnabled',
+  'showTeamPreview',
+  'showOfficialThingsPreview',
+  'showVideosPreview',
 ] as const;
 
 const RESERVED_KEYS = new Set(['updatedAt', 'updatedBy', 'createdAt']);

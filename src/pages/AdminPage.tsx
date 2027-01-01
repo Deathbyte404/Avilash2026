@@ -8,6 +8,7 @@ import {
   Database,
   Eye,
   EyeOff,
+  Film,
   Home,
   Image as ImageIcon,
   Images,
@@ -17,6 +18,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  Music,
   Settings,
   ShieldCheck,
   Trash2,
@@ -64,7 +66,9 @@ import type {
   MemberAuditLog,
   MembershipApplication,
   NoticeItem,
+  OfficialThingItem,
   TeamProfile,
+  VideoItem,
 } from '../types';
 
 type AdminTab =
@@ -79,6 +83,8 @@ type AdminTab =
   | 'galleryAlbums'
   | 'gallery'
   | 'notices'
+  | 'officialThings'
+  | 'videos'
   | 'team'
   | 'achievements'
   | 'messages'
@@ -120,6 +126,8 @@ export function AdminPage() {
   const [galleryAlbums, setGalleryAlbums] = useState<GalleryAlbum[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [officialThings, setOfficialThings] = useState<OfficialThingItem[]>([]);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
   const [team, setTeam] = useState<TeamProfile[]>([]);
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
@@ -152,6 +160,8 @@ export function AdminPage() {
         listAllAdmin<GalleryAlbum>('galleryAlbums'),
         listAllAdmin<GalleryItem>('gallery'),
         listAllAdmin<NoticeItem>('notices'),
+        listAllAdmin<OfficialThingItem>('officialThings'),
+        listAllAdmin<VideoItem>('videos'),
         listAllAdmin<TeamProfile>('team'),
         listAllAdmin<AchievementItem>('achievements'),
         listContactMessagesAdmin(),
@@ -168,6 +178,8 @@ export function AdminPage() {
         albR,
         galR,
         notsR,
+        offR,
+        vidR,
         tmR,
         achR,
         msgsR,
@@ -202,6 +214,18 @@ export function AdminPage() {
 
       if (notsR.status === 'fulfilled') setNotices(notsR.value);
       else failedLabels.push('notices');
+
+      if (offR.status === 'fulfilled') {
+        setOfficialThings(
+          [...offR.value].sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99))
+        );
+      } else failedLabels.push('official things');
+
+      if (vidR.status === 'fulfilled') {
+        setVideos(
+          [...vidR.value].sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99))
+        );
+      } else failedLabels.push('videos');
 
       if (tmR.status === 'fulfilled') setTeam(tmR.value);
       else failedLabels.push('team');
@@ -490,6 +514,8 @@ export function AdminPage() {
         { key: 'galleryAlbums', label: `Gallery Albums (${galleryAlbums.length})`, Icon: Images },
         { key: 'gallery', label: `Single Photos (${gallery.length})`, Icon: ImageIcon },
         { key: 'notices', label: 'Notices', Icon: Bell },
+        { key: 'officialThings', label: `Official Things (${officialThings.length})`, Icon: Music },
+        { key: 'videos', label: `Videos (${videos.length})`, Icon: Film },
         { key: 'team', label: 'Team', Icon: Users },
         { key: 'achievements', label: 'Achievements', Icon: Award },
       ],
@@ -701,7 +727,10 @@ export function AdminPage() {
                   <p>Articles: {articles.length} ({articles.filter((a) => a.published).length} published)</p>
                   <p>Gallery Albums: {galleryAlbums.length} · Legacy Photos: {gallery.length}</p>
                   <p>Notices Published: {notices.filter((n) => n.published).length}</p>
+                  <p>Official Things: {officialThings.length} ({officialThings.filter((i) => i.published).length} published)</p>
+                  <p>Videos: {videos.length} ({videos.filter((v) => v.published).length} published)</p>
                   <p>Team Profiles: {team.length}</p>
+                  <p>Achievements: {achievements.length}</p>
                   <p>Contact Messages: {messages.length}</p>
                 </div>
               </div>
@@ -1091,6 +1120,143 @@ export function AdminPage() {
             />
           ) : null}
 
+          {/* OFFICIAL THINGS */}
+          {tab === 'officialThings' ? (
+            <AdminContentCrudTab
+              title="Official Things Management"
+              entitySingular="Official Item"
+              collectionName="officialThings"
+              items={officialThings as unknown as ({ id: string } & Record<string, unknown>)[]}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
+              defaults={{
+                titleEn: '',
+                titleBn: '',
+                category: 'Official Song',
+                dateLabel: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                descriptionEn: '',
+                descriptionBn: '',
+                lyricsOrContentEn: '',
+                lyricsOrContentBn: '',
+                imageUrl: '',
+                images: [],
+                audioUrl: '',
+                videoUrl: '',
+                orderIndex: officialThings.length + 1,
+                featured: false,
+                published: true,
+              }}
+              fields={[
+                { key: 'titleEn', label: 'Title (English)', type: 'text', required: true, maxLength: 180 },
+                { key: 'titleBn', label: 'Title (বাংলা)', type: 'text', required: true, maxLength: 200 },
+                {
+                  key: 'category',
+                  label: 'Category',
+                  type: 'select',
+                  options: [
+                    'Official Song',
+                    'Song Lyrics',
+                    'Music Release',
+                    'Official Poem',
+                    'Cultural Publication',
+                    'Official Announcement',
+                    'Creative Work',
+                  ],
+                },
+                { key: 'dateLabel', label: 'Publication / Release Date', type: 'text', required: true, maxLength: 60 },
+                { key: 'descriptionEn', label: 'Short Description (English)', type: 'textarea', rows: 3, required: true, maxLength: 1200 },
+                { key: 'descriptionBn', label: 'Short Description (বাংলা)', type: 'textarea', rows: 3, required: true, maxLength: 1200 },
+                { key: 'lyricsOrContentEn', label: 'Lyrics / Full Text (English, optional)', type: 'textarea', rows: 8, maxLength: 15000 },
+                { key: 'lyricsOrContentBn', label: 'Lyrics / Full Text (বাংলা, ঐচ্ছিক)', type: 'textarea', rows: 8, maxLength: 15000 },
+                { key: 'imageUrl', label: 'Cover Image URL (optional)', type: 'image' },
+                {
+                  key: 'images',
+                  label: 'Additional Images (Multiple URLs, optional)',
+                  type: 'multiImage',
+                  helperText: 'Optional extra artwork or publication page image URLs.',
+                },
+                {
+                  key: 'audioUrl',
+                  label: 'Audio URL (optional — MP3/WAV/M4A, YouTube, or Google Drive link)',
+                  type: 'text',
+                  maxLength: 1000,
+                  helperText: 'Direct audio files play inline. YouTube/Drive links embed cleanly.',
+                },
+                {
+                  key: 'videoUrl',
+                  label: 'Optional Related Video URL (YouTube, Vimeo, Drive, or MP4)',
+                  type: 'text',
+                  maxLength: 1000,
+                },
+                { key: 'orderIndex', label: 'Display Order', type: 'number' },
+                { key: 'featured', label: 'Feature on Homepage Official Things Preview', type: 'checkbox' },
+                { key: 'published', label: 'Published (visible on public Official Things page)', type: 'checkbox' },
+              ]}
+            />
+          ) : null}
+
+          {/* VIDEOS (Separate from Hero Slideshow) */}
+          {tab === 'videos' ? (
+            <AdminContentCrudTab
+              title="Videos Management"
+              entitySingular="Video"
+              collectionName="videos"
+              items={videos as unknown as ({ id: string } & Record<string, unknown>)[]}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
+              defaults={{
+                titleEn: '',
+                titleBn: '',
+                category: 'Official Videos',
+                dateLabel: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                descriptionEn: '',
+                descriptionBn: '',
+                videoUrl: '',
+                thumbnailUrl: '',
+                orderIndex: videos.length + 1,
+                featured: false,
+                published: true,
+              }}
+              fields={[
+                { key: 'titleEn', label: 'Video Title (English)', type: 'text', required: true, maxLength: 180 },
+                { key: 'titleBn', label: 'Video Title (বাংলা)', type: 'text', required: true, maxLength: 200 },
+                {
+                  key: 'category',
+                  label: 'Category',
+                  type: 'select',
+                  options: [
+                    'Official Videos',
+                    'Performances',
+                    'Event Recordings',
+                    'Promotional',
+                    'Rehearsals',
+                    'Cultural Clips',
+                  ],
+                },
+                { key: 'dateLabel', label: 'Date Label (optional)', type: 'text', maxLength: 60 },
+                { key: 'descriptionEn', label: 'Short Description (English)', type: 'textarea', rows: 3, required: true, maxLength: 1200 },
+                { key: 'descriptionBn', label: 'Short Description (বাংলা)', type: 'textarea', rows: 3, required: true, maxLength: 1200 },
+                {
+                  key: 'videoUrl',
+                  label: 'Video URL (YouTube, Vimeo, Google Drive, or direct MP4)',
+                  type: 'text',
+                  required: true,
+                  maxLength: 1000,
+                  helperText: 'Videos play in a clean popup player on the dedicated Videos page (never autoplays with sound).',
+                },
+                {
+                  key: 'thumbnailUrl',
+                  label: 'Thumbnail Image URL (optional for YouTube)',
+                  type: 'image',
+                  helperText: 'Leave blank for YouTube links to automatically use the video thumbnail.',
+                },
+                { key: 'orderIndex', label: 'Display Order', type: 'number' },
+                { key: 'featured', label: 'Feature on Homepage Videos Preview', type: 'checkbox' },
+                { key: 'published', label: 'Published (visible on public Videos page)', type: 'checkbox' },
+              ]}
+            />
+          ) : null}
+
           {/* TEAM */}
           {tab === 'team' ? (
             <AdminContentCrudTab
@@ -1112,6 +1278,7 @@ export function AdminPage() {
                 photoUrl: '',
                 images: [],
                 orderIndex: 10,
+                featured: false,
                 isPlaceholder: false,
                 published: true,
               }}
@@ -1137,6 +1304,7 @@ export function AdminPage() {
                   helperText: 'Optional extra photos or stage moments for this member profile.',
                 },
                 { key: 'orderIndex', label: 'Display Order', type: 'number' },
+                { key: 'featured', label: 'Feature on Homepage Team Preview', type: 'checkbox' },
                 { key: 'isPlaceholder', label: 'Mark as Placeholder', type: 'checkbox' },
                 { key: 'published', label: 'Published', type: 'checkbox' },
               ]}
@@ -1159,7 +1327,9 @@ export function AdminPage() {
                 dateLabel: '',
                 descriptionEn: '',
                 descriptionBn: '',
-                imageUrl: CULTURAL_IMAGES.arts,
+                fullDetailsEn: '',
+                fullDetailsBn: '',
+                imageUrl: '',
                 images: [],
                 isSample: false,
                 published: true,
@@ -1174,8 +1344,10 @@ export function AdminPage() {
                   options: ['Awards', 'Competitions', 'Theatre', 'School Events', 'Recognitions'],
                 },
                 { key: 'dateLabel', label: 'Date / Year', type: 'text', required: true, maxLength: 60 },
-                { key: 'descriptionEn', label: 'Description (English)', type: 'textarea', required: true, maxLength: 1500 },
-                { key: 'descriptionBn', label: 'Description (বাংলা)', type: 'textarea', required: true, maxLength: 1500 },
+                { key: 'descriptionEn', label: 'Short Description (English)', type: 'textarea', required: true, maxLength: 1500 },
+                { key: 'descriptionBn', label: 'Short Description (বাংলা)', type: 'textarea', required: true, maxLength: 1500 },
+                { key: 'fullDetailsEn', label: 'Full Details (English, shown in popup)', type: 'textarea', rows: 5, maxLength: 6000 },
+                { key: 'fullDetailsBn', label: 'Full Details (বাংলা, পপআপে দেখাবে)', type: 'textarea', rows: 5, maxLength: 6000 },
                 { key: 'imageUrl', label: 'Primary Certificate / Photo URL', type: 'image' },
                 {
                   key: 'images',

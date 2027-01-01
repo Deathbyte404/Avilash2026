@@ -10,14 +10,15 @@ export function Footer() {
   const quickLinks: { route: PageRoute; en: string; bn: string }[] = [
     { route: '/', en: 'Home', bn: 'হোম' },
     { route: '/about', en: 'About', bn: 'পরিচিতি' },
-    { route: '/activities', en: 'Activities', bn: 'কার্যক্রম' },
+    { route: '/team', en: 'Team', bn: 'দল' },
     { route: '/departments', en: 'Departments', bn: 'বিভাগসমূহ' },
+    { route: '/gallery', en: 'Gallery', bn: 'গ্যালারি' },
+    { route: '/videos', en: 'Videos', bn: 'ভিডিও' },
+    { route: '/notices', en: 'Notices', bn: 'নোটিশ' },
+    { route: '/official-things', en: 'Official Things', bn: 'অফিসিয়াল' },
     { route: '/articles', en: 'Articles', bn: 'প্রবন্ধ' },
     { route: '/events', en: 'Events', bn: 'অনুষ্ঠান' },
-    { route: '/gallery', en: 'Gallery', bn: 'গ্যালারি' },
     { route: '/achievements', en: 'Achievements', bn: 'অর্জন' },
-    { route: '/rulebook', en: 'Rulebook', bn: 'রুলবুক' },
-    { route: '/join', en: 'Join Us', bn: 'যোগ দিন' },
     { route: '/contact', en: 'Contact', bn: 'যোগাযোগ' },
   ];
 

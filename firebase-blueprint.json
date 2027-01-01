@@ -390,12 +390,60 @@
         "addressEn": { "type": "string", "maxLength": 240 },
         "addressBn": { "type": "string", "maxLength": 240 },
         "heroImages": { "type": "array", "description": "Optional list of additional hero slide image URLs (up to 20)." },
+        "heroSlideshowEnabled": { "type": "boolean", "description": "Whether the homepage hero background cycles automatically." },
+        "heroSlideDurationSec": { "type": "number", "description": "Seconds between automatic hero image crossfades (2-15s)." },
         "aboutPreviewImages": { "type": "array", "description": "Optional list of additional homepage about preview image URLs (up to 20)." },
         "aboutImages": { "type": "array", "description": "Optional list of additional About page image URLs (up to 20)." },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["heroTitleEn", "heroTitleBn", "heroSubtitleBn", "heroSubtitleEn", "updatedAt", "updatedBy"]
+    },
+    "OfficialThingItem": {
+      "title": "OfficialThingItem",
+      "description": "Official Avilash creative materials such as songs, lyrics, poems, releases, and publications.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "titleBn": { "type": "string", "minLength": 2, "maxLength": 280 },
+        "category": { "type": "string", "enum": ["Official Song", "Song Lyrics", "Music Release", "Official Poem", "Cultural Publication", "Official Announcement", "Creative Work"] },
+        "dateLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "descriptionBn": { "type": "string", "maxLength": 3000 },
+        "lyricsOrContentEn": { "type": "string", "maxLength": 30000 },
+        "lyricsOrContentBn": { "type": "string", "maxLength": 30000 },
+        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "images": { "type": "array" },
+        "audioUrl": { "type": "string", "maxLength": 2000 },
+        "videoUrl": { "type": "string", "maxLength": 2000 },
+        "orderIndex": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "titleBn", "category", "dateLabel", "orderIndex", "published", "createdAt", "updatedAt"]
+    },
+    "VideoItem": {
+      "title": "VideoItem",
+      "description": "Dedicated Avilash video library entries (YouTube, Vimeo, Drive, or direct MP4 URLs).",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "titleBn": { "type": "string", "minLength": 2, "maxLength": 280 },
+        "category": { "type": "string", "enum": ["Official Videos", "Performances", "Event Recordings", "Promotional", "Rehearsals", "Cultural Clips"] },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "descriptionBn": { "type": "string", "maxLength": 3000 },
+        "videoUrl": { "type": "string", "minLength": 4, "maxLength": 2000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 2000 },
+        "dateLabel": { "type": "string", "maxLength": 80 },
+        "orderIndex": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "titleBn", "category", "videoUrl", "orderIndex", "published", "createdAt", "updatedAt"]
     },
     "ContactMessage": {
       "title": "ContactMessage",
@@ -464,6 +512,14 @@
     "/achievements/{achievementId}": {
       "schema": { "$ref": "#/entities/AchievementItem" },
       "description": "Publicly readable when published == true; admin-only writes."
+    },
+    "/officialThings/{itemId}": {
+      "schema": { "$ref": "#/entities/OfficialThingItem" },
+      "description": "Publicly readable when published == true; full admin CRUD."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoItem" },
+      "description": "Publicly readable when published == true; full admin CRUD."
     },
     "/siteContent/{docId}": {
       "schema": { "$ref": "#/entities/SiteContent" },

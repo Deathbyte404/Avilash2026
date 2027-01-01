@@ -7,12 +7,14 @@ import type { PageRoute } from '../types';
 const NAV_ITEMS: { route: PageRoute; labelEn: string; labelBn: string }[] = [
   { route: '/', labelEn: 'Home', labelBn: 'হোম' },
   { route: '/about', labelEn: 'About', labelBn: 'পরিচিতি' },
+  { route: '/team', labelEn: 'Team', labelBn: 'দল' },
   { route: '/departments', labelEn: 'Departments', labelBn: 'বিভাগসমূহ' },
+  { route: '/gallery', labelEn: 'Gallery', labelBn: 'গ্যালারি' },
+  { route: '/notices', labelEn: 'Notices', labelBn: 'নোটিশ' },
+  { route: '/official-things', labelEn: 'Official Things', labelBn: 'অফিসিয়াল' },
   { route: '/articles', labelEn: 'Articles', labelBn: 'প্রবন্ধ' },
   { route: '/events', labelEn: 'Events', labelBn: 'অনুষ্ঠান' },
-  { route: '/gallery', labelEn: 'Gallery', labelBn: 'গ্যালারি' },
-  { route: '/team', labelEn: 'Team', labelBn: 'দল' },
-  { route: '/notices', labelEn: 'Notices', labelBn: 'নোটিশ' },
+  { route: '/achievements', labelEn: 'Achievements', labelBn: 'অর্জন' },
   { route: '/contact', labelEn: 'Contact', labelBn: 'যোগাযোগ' },
 ];
 
@@ -49,7 +51,7 @@ export function Navbar() {
 
         {/* Center: Navigation Links */}
         <nav
-          className="hidden xl:flex items-center gap-4 text-[13px] font-medium text-[#3D1425]"
+          className="hidden xl:flex items-center gap-2.5 2xl:gap-3.5 text-[12px] 2xl:text-[13px] font-medium text-[#3D1425]"
           aria-label="Primary Navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -63,7 +65,7 @@ export function Navbar() {
                   active
                     ? 'text-[#641E32] font-semibold'
                     : 'text-[#3D1425]/80 hover:text-[#641E32]'
-                } ${lang === 'bn' ? 'font-bengali-sans text-[14px]' : ''}`}
+                } ${lang === 'bn' ? 'font-bengali-sans text-[13px] 2xl:text-[14px]' : ''}`}
               >
                 {lang === 'bn' ? item.labelBn : item.labelEn}
                 {active ? (
@@ -152,6 +154,17 @@ export function Navbar() {
             })}
             <button
               type="button"
+              onClick={() => handleNav('/videos')}
+              className={`w-full text-left px-3 py-2.5 rounded-md text-sm transition-colors cursor-pointer ${
+                route === '/videos'
+                  ? 'bg-[#641E32] text-[#F8F3E9] font-semibold'
+                  : 'text-[#3D1425] hover:bg-[#F3EAD7]'
+              }`}
+            >
+              {lang === 'bn' ? 'ভিডিও' : 'Videos'}
+            </button>
+            <button
+              type="button"
               onClick={() => handleNav('/activities')}
               className={`w-full text-left px-3 py-2.5 rounded-md text-sm transition-colors cursor-pointer ${
                 route === '/activities'
@@ -171,17 +184,6 @@ export function Navbar() {
               }`}
             >
               {lang === 'bn' ? 'অফিসিয়াল রুলবুক' : 'Official Rulebook'}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNav('/achievements')}
-              className={`w-full text-left px-3 py-2.5 rounded-md text-sm transition-colors cursor-pointer ${
-                route === '/achievements'
-                  ? 'bg-[#641E32] text-[#F8F3E9] font-semibold'
-                  : 'text-[#3D1425] hover:bg-[#F3EAD7]'
-              }`}
-            >
-              {lang === 'bn' ? 'অর্জনসমূহ' : 'Achievements'}
             </button>
             <div className="pt-3 mt-2 border-t border-[#7B1E13]/15 flex flex-col gap-2">
               <button

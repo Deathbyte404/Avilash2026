@@ -12,7 +12,9 @@ import {
   fetchPublishedGallery,
   fetchPublishedGalleryAlbums,
   fetchPublishedNotices,
+  fetchPublishedOfficialThings,
   fetchPublishedTeam,
+  fetchPublishedVideos,
   fetchSiteContentWithStatus,
 } from '../lib/firestoreService';
 import {
@@ -20,6 +22,7 @@ import {
   writeStoredMemberKey,
   type MemberRegistryRecord,
 } from '../utils/membership';
+import { readHeroCache, writeHeroCache } from '../utils/media';
 import {
   DEFAULT_SITE_CONTENT,
   DEPARTMENTS,
@@ -33,9 +36,11 @@ import type {
   GalleryItem,
   Language,
   NoticeItem,
+  OfficialThingItem,
   PageRoute,
   SiteContent,
   TeamProfile,
+  VideoItem,
 } from '../types';
 
 const VALID_ROUTES = new Set<string>([
@@ -46,6 +51,8 @@ const VALID_ROUTES = new Set<string>([
   '/events',
   '/articles',
   '/gallery',
+  '/official-things',
+  '/videos',
   '/team',
   '/achievements',
   '/notices',
@@ -80,6 +87,9 @@ interface AppContextValue {
   notices: NoticeItem[];
   team: TeamProfile[];
   achievements: AchievementItem[];
+  officialThings: OfficialThingItem[];
+  videos: VideoItem[];
+  heroReady: boolean;
   dataLoading: boolean;
   refreshPublicData: () => Promise<void>;
   user: User | null;
@@ -114,7 +124,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [siteContent, setSiteContent] = useState<SiteContent>(() => {
+    const cached = readHeroCache();
+    if (!cached) return DEFAULT_SITE_CONTENT;
+    return {
+      ...DEFAULT_SITE_CONTENT,
+      heroImageUrl: cached.heroImageUrl,
+      heroImages: cached.heroImages,
+      heroSlideshowEnabled: cached.heroSlideshowEnabled,
+      heroSlideDurationSec: cached.heroSlideDurationSec,
+    };
+  });
   // Departments are explicitly preserved as the club's default starter entries.
   const [departments, setDepartments] = useState<Department[]>(DEPARTMENTS);
   const [events, setEvents] = useState<CulturalEvent[]>([]);
@@ -124,6 +144,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [team, setTeam] = useState<TeamProfile[]>([]);
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
+  const [officialThings, setOfficialThings] = useState<OfficialThingItem[]>([]);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [heroReady, setHeroReady] = useState<boolean>(() => Boolean(readHeroCache()));
   const [dataLoading, setDataLoading] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
@@ -172,18 +195,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshPublicData = useCallback(async () => {
     setDataLoading(true);
     try {
-      const [{ content }, depts, evs, arts, gal, albums, nots, tm, ach] = await Promise.all([
-        fetchSiteContentWithStatus(),
-        fetchPublishedDepartments(),
-        fetchPublishedEvents(),
-        fetchPublishedArticles(),
-        fetchPublishedGallery(),
-        fetchPublishedGalleryAlbums(),
-        fetchPublishedNotices(),
-        fetchPublishedTeam(),
-        fetchPublishedAchievements(),
-      ]);
+      const [{ content }, depts, evs, arts, gal, albums, nots, tm, ach, offItems, vids] =
+        await Promise.all([
+          fetchSiteContentWithStatus(),
+          fetchPublishedDepartments(),
+          fetchPublishedEvents(),
+          fetchPublishedArticles(),
+          fetchPublishedGallery(),
+          fetchPublishedGalleryAlbums(),
+          fetchPublishedNotices(),
+          fetchPublishedTeam(),
+          fetchPublishedAchievements(),
+          fetchPublishedOfficialThings(),
+          fetchPublishedVideos(),
+        ]);
       setSiteContent(content);
+      writeHeroCache({
+        heroImageUrl: content.heroImageUrl,
+        heroImages: content.heroImages,
+        heroSlideshowEnabled: content.heroSlideshowEnabled,
+        heroSlideDurationSec: content.heroSlideDurationSec,
+      });
+      setHeroReady(true);
       // Preserve the 6 Departments entries if none are loaded from Firestore yet.
       if (depts.length > 0) setDepartments(depts);
       // Always reflect actual database records so deleted demo entries never reappear.
@@ -194,7 +227,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setNotices(nots);
       setTeam(tm);
       setAchievements(ach);
+      setOfficialThings(offItems);
+      setVideos(vids);
     } finally {
+      setHeroReady(true);
       setDataLoading(false);
     }
   }, []);
@@ -314,6 +350,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         notices,
         team,
         achievements,
+        officialThings,
+        videos,
+        heroReady,
         dataLoading,
         refreshPublicData,
         user,

@@ -7,6 +7,7 @@ import {
   normalizeImageUrlEntries,
   validateImageUrlValue,
 } from '../../utils/imageUrls';
+import { clampHeroSlideDuration } from '../../utils/media';
 import { EDITABLE_LINK_ROUTES, formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
@@ -80,6 +81,8 @@ export function AdminHomeAboutTab({
       heroImages: buildMediaImageListPayload(heroEntries, 20),
       aboutPreviewImages: buildMediaImageListPayload(aboutPreviewEntries, 20),
       aboutImages: buildMediaImageListPayload(aboutEntries, 20),
+      heroSlideshowEnabled: draft.heroSlideshowEnabled !== false,
+      heroSlideDurationSec: clampHeroSlideDuration(draft.heroSlideDurationSec),
     };
 
     setSaving(true);
@@ -152,7 +155,7 @@ export function AdminHomeAboutTab({
             />
 
             <MultiImageUrlField
-              label="Additional Hero / Stage Images (Multiple URLs)"
+              label="Additional Hero / Slideshow Images (Multiple URLs)"
               maxImages={20}
               value={normalizeImageUrlEntries(draft.heroImages)}
               onChange={(next) =>
@@ -161,8 +164,45 @@ export function AdminHomeAboutTab({
                   next.map((it) => ({ url: it.url, caption: it.caption || '' }))
                 )
               }
-              helperText="Add multiple background or stage showcase image URLs for the Homepage hero."
+              helperText="Add multiple image URLs for the automatic Homepage hero slideshow. You can edit URLs, remove, or reorder them anytime."
             />
+
+            <div className="bg-[#F8F3E9] border border-[#7B1E13]/20 rounded-md p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <ToggleBox
+                  label="Enable Automatic Hero Slideshow"
+                  checked={draft.heroSlideshowEnabled !== false}
+                  onChange={(v) => setField('heroSlideshowEnabled', v)}
+                />
+                <div className="flex items-center gap-2.5">
+                  <label
+                    htmlFor="hero-slide-duration"
+                    className="text-xs font-semibold text-[#3D1425] whitespace-nowrap"
+                  >
+                    Slide Duration (sec)
+                  </label>
+                  <input
+                    id="hero-slide-duration"
+                    type="number"
+                    min={2}
+                    max={15}
+                    step={0.5}
+                    value={draft.heroSlideDurationSec ?? 3}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      setField(
+                        'heroSlideDurationSec',
+                        Number.isFinite(raw) ? raw : 3
+                      );
+                    }}
+                    className="w-20 px-2.5 py-1.5 text-sm bg-white text-[#202020] border border-[#7B1E13]/35 rounded-md focus:outline-none focus:border-[#641E32]"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-[#5A4A42]">
+                Images only: the first configured image appears immediately without any placeholder flash, then cycles automatically with a smooth crossfade (2–15 seconds per slide, default 3 seconds). Manage club videos separately in the Videos tab.
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#7B1E13]/15">
               <TextField label="Primary Button Label (English)" value={draft.heroPrimaryBtnEn || ''} onChange={(v) => setField('heroPrimaryBtnEn', v)} />
@@ -222,9 +262,24 @@ export function AdminHomeAboutTab({
           {/* Featured Sections Toggles & Headings */}
           <section className="bg-[#FCF9F2] border border-[#7B1E13]/25 p-5 sm:p-6 rounded-sm space-y-4">
             <h3 className="font-serif-display text-base font-semibold text-[#641E32] border-b border-[#7B1E13]/15 pb-2">
-              Featured Sections (Events, Articles &amp; Departments)
+              Homepage Preview Sections &amp; Headings
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <ToggleBox
+                label="Show Team Preview"
+                checked={draft.showTeamPreview !== false}
+                onChange={(v) => setField('showTeamPreview', v)}
+              />
+              <ToggleBox
+                label="Show Official Things Preview"
+                checked={draft.showOfficialThingsPreview !== false}
+                onChange={(v) => setField('showOfficialThingsPreview', v)}
+              />
+              <ToggleBox
+                label="Show Videos Preview"
+                checked={draft.showVideosPreview !== false}
+                onChange={(v) => setField('showVideosPreview', v)}
+              />
               <ToggleBox
                 label="Show Featured Events"
                 checked={draft.showFeaturedEvents !== false}
@@ -242,6 +297,12 @@ export function AdminHomeAboutTab({
               />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <TextField label="Team Preview Heading (English)" value={draft.teamPreviewHeadingEn || ''} onChange={(v) => setField('teamPreviewHeadingEn', v)} />
+              <TextField label="Team Preview Heading (বাংলা)" value={draft.teamPreviewHeadingBn || ''} onChange={(v) => setField('teamPreviewHeadingBn', v)} />
+              <TextField label="Official Things Heading (English)" value={draft.officialThingsPreviewHeadingEn || ''} onChange={(v) => setField('officialThingsPreviewHeadingEn', v)} />
+              <TextField label="Official Things Heading (বাংলা)" value={draft.officialThingsPreviewHeadingBn || ''} onChange={(v) => setField('officialThingsPreviewHeadingBn', v)} />
+              <TextField label="Videos Preview Heading (English)" value={draft.videosPreviewHeadingEn || ''} onChange={(v) => setField('videosPreviewHeadingEn', v)} />
+              <TextField label="Videos Preview Heading (বাংলা)" value={draft.videosPreviewHeadingBn || ''} onChange={(v) => setField('videosPreviewHeadingBn', v)} />
               <TextField label="Activities Heading (English)" value={draft.activitiesHeadingEn || ''} onChange={(v) => setField('activitiesHeadingEn', v)} />
               <TextField label="Activities Heading (বাংলা)" value={draft.activitiesHeadingBn || ''} onChange={(v) => setField('activitiesHeadingBn', v)} />
               <TextField label="Featured Events Heading (English)" value={draft.featuredEventsHeadingEn || ''} onChange={(v) => setField('featuredEventsHeadingEn', v)} />
@@ -419,9 +480,9 @@ export function AdminHomeAboutTab({
         {mode === 'home' ? (
           <div className="space-y-4">
             <div className="relative rounded-sm overflow-hidden bg-[#2A0E19] text-[#F8F3E9] p-6 text-center">
-              {draft.heroImageUrl ? (
+              {draft.heroImageUrl || draft.heroImages?.[0]?.url ? (
                 <SafeImage
-                  src={draft.heroImageUrl}
+                  src={draft.heroImageUrl || draft.heroImages?.[0]?.url || ''}
                   alt="Hero preview"
                   className="absolute inset-0 w-full h-full object-cover opacity-35"
                 />

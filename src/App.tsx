@@ -10,6 +10,8 @@ import { ActivitiesPage, DepartmentsPage } from './pages/ActivitiesDepartmentsPa
 import { EventsPage, GalleryPage } from './pages/EventsGalleryPages';
 import { ArticlesPage } from './pages/ArticlesPage';
 import { AchievementsPage, ContactPage, NoticesPage, TeamPage } from './pages/CommunityPages';
+import { OfficialThingsPage } from './pages/OfficialThingsPage';
+import { VideosPage } from './pages/VideosPage';
 import { RulebookPage } from './pages/RulebookPage';
 import { JoinPage } from './pages/JoinPage';
 import { AdminPage } from './pages/AdminPage';
@@ -73,6 +75,10 @@ function AppShell() {
         return <ArticlesPage />;
       case '/gallery':
         return <GalleryPage />;
+      case '/official-things':
+        return <OfficialThingsPage />;
+      case '/videos':
+        return <VideosPage />;
       case '/team':
         return <TeamPage />;
       case '/achievements':
