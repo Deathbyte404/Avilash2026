@@ -3,8 +3,9 @@ import { del } from '@vercel/blob';
 import { AuthError, FIRESTORE_REST_BASE, verifyAdminRequest } from '../_lib/auth.js';
 import {
   extractPathnameFromBlobUrl,
+  getBlobConfigStatus,
+  getBlobToken,
   isAllowedBlobUrl,
-  isBlobConfigured,
   isValidBlobPathname,
   readJsonBody,
   sendJson,
@@ -91,10 +92,13 @@ export default async function handler(
     return;
   }
 
-  if (!isBlobConfigured()) {
+  const blobStatus = getBlobConfigStatus();
+  if (!blobStatus.configured || !blobStatus.validFormat) {
     sendJson(res, 503, {
-      code: 'BLOB_NOT_CONFIGURED',
-      error: 'Vercel Blob storage is not configured yet.',
+      code: !blobStatus.configured ? 'BLOB_NOT_CONFIGURED' : 'BLOB_TOKEN_INVALID_FORMAT',
+      error: !blobStatus.configured
+        ? 'Vercel Blob storage is not configured yet.'
+        : 'BLOB_READ_WRITE_TOKEN is malformed. Update it in Vercel Project Settings and redeploy.',
     });
     return;
   }
@@ -160,7 +164,7 @@ export default async function handler(
     }
 
     if (toDelete.length > 0) {
-      await del(toDelete);
+      await del(toDelete, { token: getBlobToken() });
     }
 
     sendJson(res, 200, {
@@ -168,6 +172,7 @@ export default async function handler(
       skippedInUse,
     });
   } catch (err) {
+    console.error('[api/blob/delete]', JSON.stringify({ stage: 'delete', ok: false }));
     const msg = err instanceof Error ? err.message : 'Failed to safely delete Blob image(s).';
     sendJson(res, 500, { error: msg });
   }

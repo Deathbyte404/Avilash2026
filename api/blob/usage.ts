@@ -3,7 +3,8 @@ import { list } from '@vercel/blob';
 import { AuthError, verifyAdminRequest } from '../_lib/auth.js';
 import {
   VERCEL_HOBBY_LIMITS,
-  isBlobConfigured,
+  getBlobConfigStatus,
+  getBlobToken,
   sendJson,
 } from '../_lib/blobConfig.js';
 
@@ -28,7 +29,8 @@ export default async function handler(
     return;
   }
 
-  if (!isBlobConfigured()) {
+  const blobStatus = getBlobConfigStatus();
+  if (!blobStatus.configured || !blobStatus.validFormat) {
     sendJson(res, 200, {
       configured: false,
       totalBytes: 0,
@@ -36,14 +38,16 @@ export default async function handler(
       folders: {},
       truncated: false,
       limits: VERCEL_HOBBY_LIMITS,
-      message:
-        'BLOB_READ_WRITE_TOKEN is not configured in this environment. Connect a PUBLIC Vercel Blob store in your Vercel project settings to enable uploads and live storage usage.',
+      message: !blobStatus.configured
+        ? 'BLOB_READ_WRITE_TOKEN is not configured in this environment. Connect a PUBLIC Vercel Blob store in your Vercel project settings (Production) and redeploy to enable uploads and live storage usage.'
+        : 'BLOB_READ_WRITE_TOKEN appears malformed (expected a vercel_blob_rw_... token without quotes or spaces). Update it in Vercel project settings and redeploy.',
       fetchedAt: new Date().toISOString(),
     });
     return;
   }
 
   try {
+    const token = getBlobToken();
     let cursor: string | undefined;
     let totalBytes = 0;
     let blobCount = 0;
@@ -52,6 +56,7 @@ export default async function handler(
 
     for (let page = 0; page < 10; page++) {
       const result = await list({
+        token,
         prefix: 'images/',
         limit: 1000,
         cursor,
@@ -87,6 +92,7 @@ export default async function handler(
       fetchedAt: new Date().toISOString(),
     });
   } catch (err) {
+    console.error('[api/blob/usage]', JSON.stringify({ stage: 'list', ok: false }));
     const msg = err instanceof Error ? err.message : 'Unable to fetch Vercel Blob usage.';
     sendJson(res, 500, { error: msg });
   }

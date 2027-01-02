@@ -64,9 +64,36 @@ export function extractPathnameFromBlobUrl(rawUrl: string): string {
   }
 }
 
+export interface BlobConfigStatus {
+  configured: boolean;
+  validFormat: boolean;
+}
+
+export function getBlobToken(): string {
+  const raw = process.env.BLOB_READ_WRITE_TOKEN;
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+export function getBlobConfigStatus(): BlobConfigStatus {
+  const token = getBlobToken();
+  if (!token) {
+    return { configured: false, validFormat: false };
+  }
+  const parts = token.split('_');
+  const validFormat =
+    parts.length >= 5 &&
+    parts[0] === 'vercel' &&
+    parts[1] === 'blob' &&
+    parts[2] === 'rw' &&
+    parts[3].length > 0 &&
+    parts.slice(4).join('_').length > 0 &&
+    !/\s/.test(token);
+  return { configured: true, validFormat };
+}
+
 export function isBlobConfigured(): boolean {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  return Boolean(token && token.trim().length > 10);
+  const status = getBlobConfigStatus();
+  return status.configured && status.validFormat;
 }
 
 export function sendJson(res: ServerResponse, statusCode: number, payload: Record<string, unknown>): void {

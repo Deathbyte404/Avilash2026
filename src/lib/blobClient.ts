@@ -1,4 +1,4 @@
-import { upload } from '@vercel/blob/client';
+import { put } from '@vercel/blob/client';
 import { auth } from './firebase';
 import {
   VERCEL_HOBBY_LIMITS,
@@ -28,6 +28,16 @@ export interface BlobUsageResponse {
   };
   message?: string;
   fetchedAt: string;
+}
+
+class BlobUploadApiError extends Error {
+  status?: number;
+  code?: string;
+  constructor(message: string, status?: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
 }
 
 let sessionFailedUploads = 0;
@@ -65,19 +75,28 @@ export function mapBlobUploadError(err: unknown): string {
   if (err instanceof DOMException && err.name === 'AbortError') {
     return 'Upload cancelled.';
   }
+  const code = err instanceof BlobUploadApiError ? err.code : undefined;
+  const status = err instanceof BlobUploadApiError ? err.status : undefined;
   const raw = err instanceof Error ? err.message : String(err);
+
   if (/abort|cancel/i.test(raw)) return 'Upload cancelled.';
-  if (/BLOB_NOT_CONFIGURED|not connected yet|not configured/i.test(raw)) {
-    return 'Vercel Blob is not connected yet. Create a PUBLIC Blob store in Vercel, connect it to this project, and redeploy.';
+  if (code === 'BLOB_NOT_CONFIGURED' || /BLOB_NOT_CONFIGURED|not connected/i.test(raw)) {
+    return 'Vercel Blob is not connected in this deployment. Add BLOB_READ_WRITE_TOKEN from your PUBLIC Vercel Blob store in Vercel Project Settings (Production) and redeploy.';
   }
-  if (/unexpected token|not valid json|404|failed to retrieve the client token/i.test(raw)) {
-    return 'Upload API endpoint (/api/blob/upload) is unavailable in this environment. Deploy to Vercel with a connected PUBLIC Blob store to enable live uploads.';
+  if (code === 'BLOB_TOKEN_INVALID_FORMAT' || /BLOB_TOKEN_INVALID_FORMAT|malformed/i.test(raw)) {
+    return 'BLOB_READ_WRITE_TOKEN in Vercel appears malformed. Copy the exact vercel_blob_rw_... token without quotes or spaces, save it for Production, and redeploy.';
   }
-  if (/401|sign-in|expired|invalid.*token/i.test(raw)) {
-    return 'Your administrator session expired. Sign in again to upload images.';
+  if (code === 'ENDPOINT_UNAVAILABLE' || /unexpected token|not valid json/i.test(raw)) {
+    return 'Upload API endpoint (/api/blob/upload) is unavailable in this environment. Deploy to Vercel (or run via vercel dev) to enable live uploads.';
   }
-  if (/403|permission|unauthorized/i.test(raw)) {
-    return 'You do not have permission to upload images.';
+  if (status === 401 || code === 'UNAUTHORIZED' || /sign-in|session.*expired|invalid.*session/i.test(raw)) {
+    return raw || 'Your administrator session expired. Sign in again to upload images.';
+  }
+  if (status === 403 || code === 'FORBIDDEN' || /do not have.*permission/i.test(raw)) {
+    return raw || 'You do not have permission to upload images.';
+  }
+  if (code === 'TOKEN_GENERATION_FAILED' || code === 'EMPTY_CLIENT_TOKEN') {
+    return raw;
   }
   if (/413|too large|maximum allowed size|maximumSizeInBytes/i.test(raw)) {
     return 'This image exceeds the 10 MB maximum upload limit. Please compress or resize it first.';
@@ -91,9 +110,76 @@ export function mapBlobUploadError(err: unknown): string {
   return raw || 'Image upload failed. Please try again.';
 }
 
+async function requestBlobClientToken(params: {
+  pathname: string;
+  idToken: string;
+  abortSignal?: AbortSignal;
+}): Promise<string> {
+  const { pathname, idToken, abortSignal } = params;
+
+  const res = await fetch('/api/blob/upload', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      type: 'blob.generate-client-token',
+      payload: {
+        pathname,
+        clientPayload: null,
+        multipart: false,
+      },
+    }),
+    signal: abortSignal,
+  });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new BlobUploadApiError(
+      'Upload API endpoint (/api/blob/upload) is unavailable in this environment. Deploy to Vercel (or run via vercel dev) to enable live uploads.',
+      res.status,
+      'ENDPOINT_UNAVAILABLE'
+    );
+  }
+
+  let data: { clientToken?: unknown; error?: unknown; code?: unknown } = {};
+  try {
+    data = (await res.json()) as { clientToken?: unknown; error?: unknown; code?: unknown };
+  } catch {
+    throw new BlobUploadApiError(
+      'Upload API returned an unreadable response. Check your Vercel function logs for /api/blob/upload.',
+      res.status,
+      'INVALID_API_RESPONSE'
+    );
+  }
+
+  if (!res.ok) {
+    const serverMessage =
+      typeof data.error === 'string' && data.error.trim()
+        ? data.error.trim()
+        : `Upload authorization failed (HTTP ${res.status}).`;
+    const serverCode = typeof data.code === 'string' ? data.code : undefined;
+    throw new BlobUploadApiError(serverMessage, res.status, serverCode);
+  }
+
+  const clientToken = typeof data.clientToken === 'string' ? data.clientToken.trim() : '';
+  if (!clientToken || !clientToken.startsWith('vercel_blob_client_')) {
+    throw new BlobUploadApiError(
+      'Server returned an invalid Vercel Blob client upload token. Check BLOB_READ_WRITE_TOKEN in Vercel Project Settings and redeploy.',
+      500,
+      'EMPTY_CLIENT_TOKEN'
+    );
+  }
+
+  return clientToken;
+}
+
 /**
  * Uploads an image directly from the browser to a PUBLIC Vercel Blob store
- * using an admin-authenticated server token from `/api/blob/upload`.
+ * using an admin-authenticated client token from `/api/blob/upload`.
+ * Uses direct token fetch + official `@vercel/blob/client` `put()` so exact server
+ * errors (503/401/403/400) are preserved instead of masked by a generic error string.
  * Never persists local `blob:` URLs — only resolves when Vercel returns the permanent URL + pathname.
  */
 export async function uploadImageToVercelBlob(params: {
@@ -121,13 +207,17 @@ export async function uploadImageToVercelBlob(params: {
   const pathname = buildBlobPathname(folder, file.name, validation.normalizedMime);
 
   try {
-    const result = await upload(pathname, file, {
+    const clientToken = await requestBlobClientToken({
+      pathname,
+      idToken,
+      abortSignal,
+    });
+
+    const result = await put(pathname, file, {
       access: 'public',
-      handleUploadUrl: '/api/blob/upload',
+      token: clientToken,
       contentType: validation.normalizedMime,
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
+      multipart: false,
       abortSignal,
       onUploadProgress: (progress) => {
         if (onProgress && Number.isFinite(progress.percentage)) {
