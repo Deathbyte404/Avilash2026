@@ -68,3 +68,25 @@ test('sanitizeSiteContentPayload caps image lists at 20 items', () => {
   const payload = sanitizeSiteContentPayload({ heroImages: many }, 'uid-1');
   assert.equal((payload.heroImages as unknown[]).length, 20);
 });
+
+test('sanitizeSiteContentPayload sanitizes homeVideos and aboutVideos lists', () => {
+  const payload = sanitizeSiteContentPayload(
+    {
+      homeVideos: [
+        { url: ' https://youtu.be/dQw4w9WgXcQ ', titleEn: 'Intro', published: true },
+        { url: 'javascript:alert(1)', titleEn: 'Unsafe', published: true },
+      ],
+      aboutVideos: [
+        { url: 'https://vimeo.com/123456789', titleEn: 'Story', published: false },
+      ],
+    },
+    'uid-2'
+  );
+  assert.deepEqual(payload.homeVideos, [
+    { url: 'https://youtu.be/dQw4w9WgXcQ', titleEn: 'Intro', published: true },
+  ]);
+  assert.deepEqual(payload.aboutVideos, [
+    { url: 'https://vimeo.com/123456789', titleEn: 'Story', published: false },
+  ]);
+});
+

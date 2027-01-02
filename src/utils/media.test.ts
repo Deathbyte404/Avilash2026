@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildHeroSlides,
+  buildMediaVideoListPayload,
   clampHeroSlideDuration,
   extractGoogleDriveFileId,
   extractVimeoVideoId,
   extractYouTubeVideoId,
+  filterPublishedVideos,
+  findInvalidVideoUrlError,
   getYouTubeThumbnailUrl,
   isSafeHttpUrl,
+  normalizeVideoEntries,
   parseAudioSource,
   parseVideoSource,
 } from './media.ts';
@@ -86,3 +90,81 @@ test('buildHeroSlides orders primary first, deduplicates, and filters unsafe URL
     { url: 'https://example.com/3.jpg', caption: undefined },
   ]);
 });
+
+test('normalizeVideoEntries and buildMediaVideoListPayload sanitize optional videos cleanly', () => {
+  const entries = normalizeVideoEntries([
+    {
+      url: '  https://youtu.be/dQw4w9WgXcQ  ',
+      titleEn: '  Stage Recital ',
+      titleBn: 'মঞ্চ পরিবেশনা',
+      descriptionEn: 'Annual program clip',
+      thumbnailUrl: 'https://example.com/thumb.jpg',
+      published: true,
+    },
+    {
+      url: 'javascript:alert(1)',
+      titleEn: 'Unsafe',
+      published: true,
+    },
+    {
+      url: '   ',
+      titleEn: 'Empty',
+      published: true,
+    },
+  ]);
+
+  assert.equal(entries.length, 3);
+  const built = buildMediaVideoListPayload(entries);
+  assert.deepEqual(built, [
+    {
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      titleEn: 'Stage Recital',
+      titleBn: 'মঞ্চ পরিবেশনা',
+      descriptionEn: 'Annual program clip',
+      thumbnailUrl: 'https://example.com/thumb.jpg',
+      published: true,
+    },
+  ]);
+});
+
+test('findInvalidVideoUrlError catches unsafe URLs, bad thumbs, and missing titles', () => {
+  assert.equal(findInvalidVideoUrlError([], 'Events'), null);
+  assert.ok(
+    findInvalidVideoUrlError(
+      normalizeVideoEntries([{ url: 'ftp://bad.example/v.mp4', titleEn: 'Bad' }]),
+      'Events'
+    )
+  );
+  assert.ok(
+    findInvalidVideoUrlError(
+      normalizeVideoEntries([
+        { url: 'https://youtu.be/dQw4w9WgXcQ', titleEn: 'Ok', thumbnailUrl: 'javascript:x' },
+      ]),
+      'Events'
+    )
+  );
+  assert.ok(
+    findInvalidVideoUrlError(
+      normalizeVideoEntries([{ url: 'https://youtu.be/dQw4w9WgXcQ', titleEn: '', titleBn: '' }]),
+      'Events'
+    )
+  );
+  assert.equal(
+    findInvalidVideoUrlError(
+      normalizeVideoEntries([{ url: 'https://youtu.be/dQw4w9WgXcQ', titleEn: 'Valid Video' }]),
+      'Events'
+    ),
+    null
+  );
+});
+
+test('filterPublishedVideos omits unpublished and invalid entries', () => {
+  const list = filterPublishedVideos([
+    { url: 'https://youtu.be/dQw4w9WgXcQ', titleEn: 'Live', published: true },
+    { url: 'https://youtu.be/dQw4w9WgXcQ', titleEn: 'Hidden', published: false },
+    { url: 'javascript:alert(1)', titleEn: 'Unsafe', published: true },
+  ]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].titleEn, 'Live');
+});
+

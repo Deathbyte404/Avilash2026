@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Calendar, ExternalLink, Headphones, Music, Play } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { mergeDisplayImages } from '../utils/imageUrls';
-import { parseAudioSource, parseVideoSource } from '../utils/media';
+import { filterPublishedVideos, parseAudioSource } from '../utils/media';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 import { AppModal } from '../components/ui/AppModal';
 import type { OfficialThingCategory, OfficialThingItem } from '../types';
 
@@ -36,10 +37,6 @@ export function OfficialThingsPage() {
   const audioSource = useMemo(
     () => (activeItem?.audioUrl ? parseAudioSource(activeItem.audioUrl) : null),
     [activeItem?.audioUrl]
-  );
-  const videoSource = useMemo(
-    () => (activeItem?.videoUrl ? parseVideoSource(activeItem.videoUrl) : null),
-    [activeItem?.videoUrl]
   );
 
   return (
@@ -99,7 +96,9 @@ export function OfficialThingsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filtered.map((item) => {
               const hasAudio = Boolean(item.audioUrl && item.audioUrl.trim());
-              const hasVideo = Boolean(item.videoUrl && item.videoUrl.trim());
+              const hasVideo =
+                Boolean(item.videoUrl && item.videoUrl.trim()) ||
+                filterPublishedVideos(item.videos).length > 0;
               return (
                 <article
                   key={item.id}
@@ -260,46 +259,19 @@ export function OfficialThingsPage() {
               </div>
             ) : null}
 
-            {/* Optional Embedded Video */}
-            {videoSource && videoSource.kind !== 'invalid' ? (
-              <div className="bg-[#F3EAD7]/85 border border-[#7B1E13]/25 rounded-sm p-4 space-y-3">
-                <p className="text-xs font-semibold text-[#641E32] flex items-center gap-2 uppercase tracking-wider">
-                  <Play className="w-4 h-4" />
-                  {lang === 'bn' ? 'সংযুক্ত ভিডিও' : 'Related Video'}
-                </p>
-                {videoSource.kind === 'video' ? (
-                  <video
-                    controls
-                    playsInline
-                    preload="metadata"
-                    className="w-full aspect-video rounded-sm bg-black"
-                    src={videoSource.src}
-                  />
-                ) : videoSource.kind === 'youtube' ||
-                  videoSource.kind === 'vimeo' ||
-                  videoSource.kind === 'drive' ? (
-                  <div className="aspect-video w-full overflow-hidden rounded-sm bg-black">
-                    <iframe
-                      src={videoSource.embedUrl}
-                      title={activeItem.titleEn}
-                      className="w-full h-full border-0"
-                      allow="encrypted-media; picture-in-picture; fullscreen"
-                      allowFullScreen
-                    />
-                  </div>
-                ) : (
-                  <a
-                    href={videoSource.src}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#641E32] text-[#F8F3E9] rounded-md"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'ভিডিও লিংক খুলুন' : 'Open Video'}
-                  </a>
-                )}
-              </div>
-            ) : null}
+            {/* Optional Embedded Videos (supports legacy videoUrl + multiple videos[]) */}
+            <MediaVideoSection
+              videos={activeItem.videos}
+              legacyVideoUrl={activeItem.videoUrl}
+              legacyTitle={
+                lang === 'bn'
+                  ? activeItem.titleBn || activeItem.titleEn
+                  : activeItem.titleEn || activeItem.titleBn
+              }
+              lang={lang}
+              heading={lang === 'bn' ? 'সংযুক্ত ভিডিও' : 'Related Videos'}
+              compact
+            />
 
             {/* Lyrics / Full Text */}
             {(activeItem.lyricsOrContentBn || activeItem.lyricsOrContentEn) ? (

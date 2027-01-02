@@ -25,11 +25,20 @@ import {
   validateImageUrlValue,
   type ImageUrlEntry,
 } from '../../utils/imageUrls';
+import {
+  buildMediaVideoListPayload,
+  DEFAULT_MAX_MULTI_VIDEOS,
+  findInvalidVideoUrlError,
+  normalizeVideoEntries,
+  type VideoUrlEntry,
+} from '../../utils/media';
 import { formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
+import { MediaVideoSection } from '../MediaVideoSection';
 import { AppModal } from '../ui/AppModal';
 import { ImageUrlField } from './ImageUrlField';
 import { MultiImageUrlField } from './MultiImageUrlField';
+import { MultiVideoUrlField } from './MultiVideoUrlField';
 import type { GalleryAlbum, GalleryCategory } from '../../types';
 
 const GALLERY_CATEGORIES: GalleryCategory[] = [
@@ -49,6 +58,7 @@ interface AlbumDraft {
   category: GalleryCategory;
   coverImageUrl: string;
   photos: ImageUrlEntry[];
+  videos: VideoUrlEntry[];
   isSample: boolean;
   published: boolean;
 }
@@ -61,6 +71,7 @@ const EMPTY_ALBUM: AlbumDraft = {
   category: 'Performances',
   coverImageUrl: '',
   photos: [],
+  videos: [],
   isSample: false,
   published: true,
 };
@@ -126,6 +137,7 @@ export function AdminGalleryAlbumsTab({
         captionEn: p.captionEn || '',
         captionBn: p.captionBn || '',
       })),
+      videos: normalizeVideoEntries(alb.videos),
       isSample: Boolean(alb.isSample),
       published: Boolean(alb.published),
     });
@@ -158,7 +170,14 @@ export function AdminGalleryAlbumsTab({
       return;
     }
 
+    const vidErr = findInvalidVideoUrlError(draft.videos, 'Album Videos');
+    if (vidErr) {
+      setFormError(vidErr);
+      return;
+    }
+
     const photos = buildGalleryAlbumPhotosPayload(draft.photos, MAX_ALBUM_IMAGES);
+    const videos = buildMediaVideoListPayload(draft.videos, DEFAULT_MAX_MULTI_VIDEOS);
     const coverImageUrl = draft.coverImageUrl.trim() || photos[0]?.url || '';
     const published = overridePublished !== undefined ? overridePublished : draft.published;
 
@@ -172,6 +191,7 @@ export function AdminGalleryAlbumsTab({
         category: draft.category,
         coverImageUrl,
         photos,
+        videos,
         isSample: Boolean(draft.isSample),
         published,
       });
@@ -348,6 +368,9 @@ export function AdminGalleryAlbumsTab({
                   )}
                   <span className="absolute bottom-2 right-2 px-2 py-0.5 text-[11px] font-semibold bg-[#260B15]/85 text-[#F8F3E9] rounded tabular-nums">
                     {count} photo{count === 1 ? '' : 's'}
+                    {Array.isArray(alb.videos) && alb.videos.length > 0
+                      ? ` · ${alb.videos.length} video${alb.videos.length === 1 ? '' : 's'}`
+                      : ''}
                   </span>
                 </div>
                 <div className="p-4 flex-1 flex flex-col gap-3">
@@ -395,6 +418,7 @@ export function AdminGalleryAlbumsTab({
                             captionEn: p.captionEn,
                             captionBn: p.captionBn,
                           })),
+                          videos: normalizeVideoEntries(alb.videos),
                           isSample: alb.isSample,
                           published: alb.published,
                         })
@@ -642,6 +666,16 @@ export function AdminGalleryAlbumsTab({
               onChange={(url) => setDraft((prev) => ({ ...prev, coverImageUrl: url }))}
             />
           </div>
+
+          {/* Optional Album Videos */}
+          <div className="pt-2 border-t border-[#7B1E13]/15">
+            <MultiVideoUrlField
+              label="Album Videos (Optional — Multiple URLs)"
+              value={draft.videos}
+              onChange={(videos) => setDraft((prev) => ({ ...prev, videos }))}
+              helperText="Optionally attach YouTube, Vimeo, Google Drive, or MP4 links to this gallery album."
+            />
+          </div>
         </form>
       </AppModal>
 
@@ -691,6 +725,12 @@ export function AdminGalleryAlbumsTab({
                 ))}
               </div>
             )}
+            <MediaVideoSection
+              videos={buildMediaVideoListPayload(previewAlbum.videos, DEFAULT_MAX_MULTI_VIDEOS)}
+              lang="en"
+              heading="Album Videos"
+              compact
+            />
           </div>
         ) : null}
       </AppModal>

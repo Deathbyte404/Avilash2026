@@ -101,6 +101,16 @@ export interface MediaImageItem {
   caption?: string;
 }
 
+export interface MediaVideoItem {
+  url: string;
+  titleEn: string;
+  titleBn?: string;
+  descriptionEn?: string;
+  descriptionBn?: string;
+  thumbnailUrl?: string;
+  published: boolean;
+}
+
 export type EventCategory =
   | 'Cultural Programs'
   | 'Theatre Performances'
@@ -122,6 +132,7 @@ export interface CulturalEvent {
   descriptionBn: string;
   imageUrl: string;
   images?: MediaImageItem[];
+  videos?: MediaVideoItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -150,6 +161,7 @@ export interface ArticleItem {
   contentBn: string;
   imageUrl: string;
   images?: MediaImageItem[];
+  videos?: MediaVideoItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -197,6 +209,7 @@ export interface GalleryAlbum {
   category: GalleryCategory;
   coverImageUrl: string;
   photos: GalleryAlbumPhoto[];
+  videos?: MediaVideoItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -215,6 +228,7 @@ export interface NoticeItem {
   bodyBn: string;
   attachmentUrl: string;
   attachmentLabel: string;
+  videos?: MediaVideoItem[];
   pinned: boolean;
   isSample?: boolean;
   published: boolean;
@@ -236,6 +250,7 @@ export interface TeamProfile {
   bioBn: string;
   photoUrl: string;
   images?: MediaImageItem[];
+  videos?: MediaVideoItem[];
   orderIndex: number;
   featured?: boolean;
   isPlaceholder: boolean;
@@ -263,6 +278,7 @@ export interface AchievementItem {
   fullDetailsBn?: string;
   imageUrl: string;
   images?: MediaImageItem[];
+  videos?: MediaVideoItem[];
   isSample: boolean;
   published: boolean;
   createdAt?: unknown;
@@ -292,6 +308,7 @@ export interface OfficialThingItem {
   images?: MediaImageItem[];
   audioUrl?: string;
   videoUrl?: string;
+  videos?: MediaVideoItem[];
   orderIndex: number;
   featured?: boolean;
   published: boolean;
@@ -385,6 +402,7 @@ export interface SiteContent {
   showVideosPreview?: boolean;
   videosPreviewHeadingEn?: string;
   videosPreviewHeadingBn?: string;
+  homeVideos?: MediaVideoItem[];
   // About Page
   aboutHeroKickerEn?: string;
   aboutHeroKickerBn?: string;
@@ -400,6 +418,7 @@ export interface SiteContent {
   storyExtraBn?: string;
   aboutImageUrl?: string;
   aboutImages?: MediaImageItem[];
+  aboutVideos?: MediaVideoItem[];
   visionHeadingEn?: string;
   visionHeadingBn?: string;
   visionEn: string;
@@ -479,6 +498,7 @@ export interface Department {
   skillsBn: string[];
   imageUrl: string;
   images?: MediaImageItem[];
+  videos?: MediaVideoItem[];
   orderIndex?: number;
   published?: boolean;
   isSample?: boolean;

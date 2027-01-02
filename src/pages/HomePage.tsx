@@ -23,15 +23,16 @@ import {
   Images,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { CULTURAL_IMAGES } from '../data/seedData';
 import { sanitizeInternalRoute } from '../utils/validation';
 import { mergeDisplayImages } from '../utils/imageUrls';
 import {
   buildHeroSlides,
   clampHeroSlideDuration,
+  filterPublishedVideos,
   getYouTubeThumbnailUrl,
 } from '../utils/media';
 import { RulebookDivider, SafeImage } from '../components/HeritageOrnament';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 import {
   CulturalEdgeCurve,
   ParchmentTopCorners,
@@ -117,6 +118,8 @@ export function HomePage() {
     team,
     officialThings,
     videos,
+    siteContentLoaded,
+    dataLoading,
     memberSession,
   } = useApp();
   const isApprovedMember = memberSession?.status === 'approved' && Boolean(memberSession.displayName);
@@ -192,10 +195,15 @@ export function HomePage() {
   const aboutPreviewExtras = useMemo(
     () =>
       mergeDisplayImages(
-        siteContent.aboutPreviewImageUrl || CULTURAL_IMAGES.theatre,
+        siteContent.aboutPreviewImageUrl || '',
         siteContent.aboutPreviewImages
       ).slice(1),
     [siteContent.aboutPreviewImageUrl, siteContent.aboutPreviewImages]
+  );
+
+  const publishedHomeVideos = useMemo(
+    () => filterPublishedVideos(siteContent.homeVideos),
+    [siteContent.homeVideos]
   );
 
   return (
@@ -213,6 +221,7 @@ export function HomePage() {
                   src={slide.url}
                   alt={slide.caption || 'Avilash Cultural Club stage'}
                   loading={idx === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
                   decoding="async"
                   onLoad={() =>
                     setLoadedHeroUrls((prev) =>
@@ -407,8 +416,11 @@ export function HomePage() {
           <div className="lg:col-span-6 flex flex-col gap-2.5">
             <div className="flex-1 overflow-hidden rounded-sm border border-[#7B1E13]/30 bg-[#3D1425]">
               <SafeImage
-                src={siteContent.aboutPreviewImageUrl || CULTURAL_IMAGES.theatre}
+                src={siteContent.aboutPreviewImageUrl || ''}
                 alt="Avilash cultural rehearsal"
+                loading="eager"
+                fetchPriority="high"
+                pending={!siteContentLoaded}
                 className="w-full h-full min-h-[300px] lg:min-h-[420px] object-cover"
                 fallbackTitle="Avilash Story"
               />
@@ -467,6 +479,21 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 3a. Optional Homepage Section Videos (separate from Hero image slideshow) */}
+      {publishedHomeVideos.length > 0 ? (
+        <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
+          <div className="mb-8">
+            <p className="text-xs tracking-[0.18em] text-[#7B1E13] font-medium mb-2">
+              {lang === 'bn' ? 'ভিডিও ঝলক' : 'Featured Clips'}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold text-[#3D1425]">
+              {lang === 'bn' ? 'অভিলাষের ভিডিও' : 'Watch Avilash'}
+            </h2>
+          </div>
+          <MediaVideoSection videos={publishedHomeVideos} lang={lang} />
+        </section>
+      ) : null}
 
       {/* 3b. Compact Team Preview (real Firestore records only: photo, name, position) */}
       {siteContent.showTeamPreview !== false && previewTeam.length > 0 ? (
@@ -905,6 +932,8 @@ export function HomePage() {
                   <SafeImage
                     src={dept.imageUrl}
                     alt={dept.nameEn}
+                    loading="lazy"
+                    pending={dataLoading && !dept.imageUrl}
                     className="w-full h-full object-cover"
                     fallbackTitle={dept.nameEn}
                   />

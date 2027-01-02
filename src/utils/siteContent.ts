@@ -1,9 +1,15 @@
 import type { MediaImageItem, SiteContent } from '../types';
+import { buildMediaVideoListPayload, DEFAULT_MAX_MULTI_VIDEOS } from './media';
 
 const SITE_CONTENT_IMAGE_LIST_KEYS = [
   'heroImages',
   'aboutPreviewImages',
   'aboutImages',
+] as const;
+
+const SITE_CONTENT_VIDEO_LIST_KEYS = [
+  'homeVideos',
+  'aboutVideos',
 ] as const;
 
 const SITE_CONTENT_BOOLEAN_KEYS = [
@@ -45,10 +51,16 @@ export function sanitizeSiteContentPayload(
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
   const listKeySet = new Set<string>(SITE_CONTENT_IMAGE_LIST_KEYS);
+  const videoListKeySet = new Set<string>(SITE_CONTENT_VIDEO_LIST_KEYS);
   const boolKeySet = new Set<string>(SITE_CONTENT_BOOLEAN_KEYS);
 
   for (const [key, value] of Object.entries(content)) {
     if (RESERVED_KEYS.has(key) || value === undefined || value === null) {
+      continue;
+    }
+
+    if (videoListKeySet.has(key)) {
+      payload[key] = buildMediaVideoListPayload(value, DEFAULT_MAX_MULTI_VIDEOS);
       continue;
     }
 

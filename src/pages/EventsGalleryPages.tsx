@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, Images, MapPin, Play, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 import { mergeDisplayImages } from '../utils/imageUrls';
+import { parseVideoSource } from '../utils/media';
 import type { EventCategory, GalleryCategory } from '../types';
 
 const EVENT_CATEGORIES: ('All' | EventCategory)[] = [
@@ -194,6 +196,13 @@ export function EventsPage() {
                     <p className="text-sm text-[#4A3B35] leading-relaxed flex-1">
                       {lang === 'bn' ? ev.descriptionBn : ev.descriptionEn}
                     </p>
+                    <MediaVideoSection
+                      videos={ev.videos}
+                      lang={lang}
+                      heading={lang === 'bn' ? 'অনুষ্ঠানের ভিডিও' : 'Event Videos'}
+                      compact
+                      className="mt-4 pt-4 border-t border-[#7B1E13]/15"
+                    />
                   </div>
                 </article>
               );
@@ -496,6 +505,13 @@ export function GalleryPage() {
                       })}
                     </div>
                   )}
+                  <MediaVideoSection
+                    videos={alb.videos}
+                    lang={lang}
+                    heading={lang === 'bn' ? 'অ্যালবামের ভিডিওসমূহ' : 'Album Videos'}
+                    compact
+                    className="px-5 pb-5 pt-4 border-t border-[#7B1E13]/15 bg-[#F8F3E9]/45"
+                  />
                 </section>
               );
             })}
@@ -603,16 +619,36 @@ export function GalleryPage() {
               ) : null}
 
               <div className="max-w-5xl w-full flex flex-col items-center">
-                {currentItem.mediaType === 'video' ? (
-                  <div className="w-full max-w-3xl aspect-video bg-black rounded overflow-hidden">
-                    <iframe
-                      src={currentItem.url}
-                      title={currentItem.titleEn}
-                      className="w-full h-full"
-                      allowFullScreen
-                    />
-                  </div>
-                ) : (
+                {currentItem.mediaType === 'video' ? (() => {
+                  const parsed = parseVideoSource(currentItem.url);
+                  if (parsed.kind === 'video') {
+                    return (
+                      <div className="w-full max-w-3xl aspect-video bg-black rounded overflow-hidden">
+                        <video
+                          src={parsed.src}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    );
+                  }
+                  if (parsed.kind === 'youtube' || parsed.kind === 'vimeo' || parsed.kind === 'drive') {
+                    return (
+                      <div className="w-full max-w-3xl aspect-video bg-black rounded overflow-hidden">
+                        <iframe
+                          src={parsed.embedUrl}
+                          title={currentItem.titleEn}
+                          className="w-full h-full border-0"
+                          allow="encrypted-media; picture-in-picture; fullscreen"
+                          allowFullScreen
+                        />
+                      </div>
+                    );
+                  }
+                  return null;
+                })() : (
                   <SafeImage
                     src={currentItem.url}
                     alt={currentItem.titleEn}

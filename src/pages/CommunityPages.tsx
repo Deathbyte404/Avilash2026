@@ -20,6 +20,7 @@ import {
   SafeImage,
 } from '../components/HeritageOrnament';
 import { mergeDisplayImages } from '../utils/imageUrls';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 import { TeamMemberModal } from '../components/TeamMemberModal';
 import { AppModal } from '../components/ui/AppModal';
 import type { AchievementItem, NoticeCategory, TeamGroup } from '../types';
@@ -331,6 +332,14 @@ export function AchievementsPage() {
                 </div>
               );
             })()}
+
+            <MediaVideoSection
+              videos={selectedAchievement.videos}
+              lang={lang}
+              heading={lang === 'bn' ? 'সম্পর্কিত ভিডিও' : 'Achievement Videos'}
+              compact
+              className="pt-3 border-t border-[#7B1E13]/15"
+            />
           </div>
         ) : null}
       </AppModal>
@@ -420,6 +429,13 @@ export function NoticesPage() {
                       {n.attachmentLabel || 'View Attachment'}
                     </a>
                   ) : null}
+                  <MediaVideoSection
+                    videos={n.videos}
+                    lang={lang}
+                    heading={lang === 'bn' ? 'সংযুক্ত ভিডিও' : 'Related Videos'}
+                    compact
+                    className="mt-4 pt-4 border-t border-[#7B1E13]/15"
+                  />
                 </div>
               </article>
             ))

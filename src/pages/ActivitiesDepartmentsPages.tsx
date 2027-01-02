@@ -6,10 +6,11 @@ import {
   RulebookChapterHeader,
   SafeImage,
 } from '../components/HeritageOrnament';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 import { mergeDisplayImages } from '../utils/imageUrls';
 
 export function ActivitiesPage() {
-  const { lang, navigate, departments } = useApp();
+  const { lang, navigate, departments, dataLoading } = useApp();
 
   return (
     <div className="relative z-10">
@@ -34,6 +35,8 @@ export function ActivitiesPage() {
                 <SafeImage
                   src={dept.imageUrl}
                   alt={dept.nameEn}
+                  loading="lazy"
+                  pending={dataLoading && !dept.imageUrl}
                   className="w-full h-full object-cover"
                   fallbackTitle={dept.nameEn}
                 />
@@ -66,7 +69,7 @@ export function ActivitiesPage() {
 }
 
 export function DepartmentsPage() {
-  const { lang, navigate, departments, selectedDepartmentId, setSelectedDepartmentId } = useApp();
+  const { lang, navigate, departments, dataLoading, selectedDepartmentId, setSelectedDepartmentId } = useApp();
 
   const handleJoinDept = (deptName: string) => {
     setSelectedDepartmentId(deptName);
@@ -147,6 +150,9 @@ export function DepartmentsPage() {
                       <SafeImage
                         src={dept.imageUrl}
                         alt={dept.nameEn}
+                        loading={index === 0 ? 'eager' : 'lazy'}
+                        fetchPriority={index === 0 ? 'high' : 'auto'}
+                        pending={dataLoading && !dept.imageUrl}
                         className="w-full h-full min-h-[260px] object-cover"
                         fallbackTitle={dept.nameEn}
                       />
@@ -226,6 +232,16 @@ export function DepartmentsPage() {
                     </div>
                   </div>
                 </div>
+                {Array.isArray(dept.videos) && dept.videos.length > 0 ? (
+                  <div className="px-6 sm:px-9 pb-7 pt-5 border-t border-[#7B1E13]/15 bg-[#F8F3E9]/50">
+                    <MediaVideoSection
+                      videos={dept.videos}
+                      lang={lang}
+                      heading={lang === 'bn' ? 'বিভাগীয় ভিডিওসমূহ' : 'Department Videos'}
+                      compact
+                    />
+                  </div>
+                ) : null}
               </section>
             ))}
         </div>

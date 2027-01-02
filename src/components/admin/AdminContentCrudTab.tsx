@@ -14,16 +14,36 @@ import {
   validateImageUrlValue,
   type ImageUrlEntry,
 } from '../../utils/imageUrls';
+import {
+  buildMediaVideoListPayload,
+  DEFAULT_MAX_MULTI_VIDEOS,
+  findInvalidVideoUrlError,
+  normalizeVideoEntries,
+  type VideoUrlEntry,
+} from '../../utils/media';
 import { formatErrorForUser, formatLinesList, parseLinesList } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
+import { MediaVideoSection } from '../MediaVideoSection';
 import { AppModal } from '../ui/AppModal';
 import { ImageUrlField } from './ImageUrlField';
 import { MultiImageUrlField } from './MultiImageUrlField';
+import { MultiVideoUrlField } from './MultiVideoUrlField';
+import type { MediaVideoItem } from '../../types';
 
 export interface CrudField {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'select' | 'checkbox' | 'number' | 'image' | 'file' | 'multiImage' | 'stringList';
+  type:
+    | 'text'
+    | 'textarea'
+    | 'select'
+    | 'checkbox'
+    | 'number'
+    | 'image'
+    | 'file'
+    | 'multiImage'
+    | 'multiVideo'
+    | 'stringList';
   options?: string[];
   required?: boolean;
   maxLength?: number;
@@ -144,6 +164,8 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
           next[f.key] = formatLinesList(item[f.key]);
         } else if (f.type === 'multiImage') {
           next[f.key] = normalizeImageUrlEntries(item[f.key]);
+        } else if (f.type === 'multiVideo') {
+          next[f.key] = normalizeVideoEntries(item[f.key]);
         } else {
           next[f.key] = item[f.key];
         }
@@ -187,6 +209,15 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         }
         continue;
       }
+      if (f.type === 'multiVideo') {
+        const list = normalizeVideoEntries(val);
+        const vidErr = findInvalidVideoUrlError(list, f.label);
+        if (vidErr) {
+          setFormError(vidErr);
+          return;
+        }
+        continue;
+      }
       if (f.required && (val === undefined || val === null || String(val).trim() === '')) {
         const msg = `"${f.label}" is required.`;
         setFormError(msg);
@@ -207,6 +238,8 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
         } else if (f.type === 'multiImage') {
           const list = normalizeImageUrlEntries(working[f.key]);
           payload[f.key] = buildMediaImageListPayload(list, 30);
+        } else if (f.type === 'multiVideo') {
+          payload[f.key] = buildMediaVideoListPayload(working[f.key], DEFAULT_MAX_MULTI_VIDEOS);
         } else {
           payload[f.key] = String(working[f.key] ?? '').trim();
         }
@@ -367,6 +400,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                 item.orderIndex !== undefined ? `Order ${item.orderIndex}` : '',
                 Array.isArray(item.images) && item.images.length > 0
                   ? `${item.images.length} extra photo(s)`
+                  : '',
+                Array.isArray(item.videos) && item.videos.length > 0
+                  ? `${item.videos.length} video(s)`
                   : '',
               ]
                 .filter(Boolean)
@@ -556,6 +592,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                 f.type === 'image' ||
                 f.type === 'file' ||
                 f.type === 'multiImage' ||
+                f.type === 'multiVideo' ||
                 f.type === 'stringList' ||
                 f.type === 'checkbox';
               const fieldInputId = `${formId}-${f.key}`;
@@ -605,6 +642,15 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                       value={normalizeImageUrlEntries(formState[f.key])}
                       helperText={f.helperText}
                       onChange={(nextList: ImageUrlEntry[]) =>
+                        setFormState((prev) => ({ ...prev, [f.key]: nextList }))
+                      }
+                    />
+                  ) : f.type === 'multiVideo' ? (
+                    <MultiVideoUrlField
+                      label={f.label}
+                      value={normalizeVideoEntries(formState[f.key])}
+                      helperText={f.helperText}
+                      onChange={(nextList: VideoUrlEntry[]) =>
                         setFormState((prev) => ({ ...prev, [f.key]: nextList }))
                       }
                     />
@@ -757,6 +803,14 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                   </div>
                 </div>
               ) : null}
+              <MediaVideoSection
+                videos={Array.isArray(previewItem.videos) ? (previewItem.videos as MediaVideoItem[]) : undefined}
+                legacyVideoUrl={typeof previewItem.videoUrl === 'string' ? previewItem.videoUrl : undefined}
+                legacyTitle={getPreviewTitle(previewItem)}
+                lang="en"
+                heading="Attached Videos"
+                compact
+              />
             </div>
           </div>
         ) : null}

@@ -1,7 +1,6 @@
 import React from 'react';
 import { ArrowRight, BookOpen, UserCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { CULTURAL_IMAGES } from '../data/seedData';
 import { parseLinesList } from '../utils/validation';
 import { mergeDisplayImages } from '../utils/imageUrls';
 import {
@@ -10,9 +9,10 @@ import {
   RulebookDivider,
   SafeImage,
 } from '../components/HeritageOrnament';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 
 export function AboutPage() {
-  const { lang, navigate, siteContent, memberSession } = useApp();
+  const { lang, navigate, siteContent, siteContentLoaded, memberSession } = useApp();
   const isApprovedMember = memberSession?.status === 'approved' && Boolean(memberSession.displayName);
 
   const objectives = parseLinesList(lang === 'bn' ? siteContent.objectivesBn : siteContent.objectivesEn);
@@ -59,8 +59,11 @@ export function AboutPage() {
           </div>
           <div className="lg:col-span-5 overflow-hidden rounded-sm border border-[#7B1E13]/30 bg-[#3D1425]">
             <SafeImage
-              src={siteContent.aboutImageUrl || CULTURAL_IMAGES.music}
+              src={siteContent.aboutImageUrl || ''}
               alt="Avilash cultural heritage"
+              loading="eager"
+              fetchPriority="high"
+              pending={!siteContentLoaded}
               className="w-full h-full min-h-[280px] object-cover"
               fallbackTitle="Bengali Cultural Heritage"
             />
@@ -70,7 +73,7 @@ export function AboutPage() {
         {/* Additional About Gallery Images */}
         {(() => {
           const extraAboutImages = mergeDisplayImages(
-            siteContent.aboutImageUrl || CULTURAL_IMAGES.music,
+            siteContent.aboutImageUrl || '',
             siteContent.aboutImages
           ).slice(1);
           if (extraAboutImages.length === 0) return null;
@@ -104,6 +107,13 @@ export function AboutPage() {
             </section>
           );
         })()}
+
+        {/* Optional About Page Videos */}
+        <MediaVideoSection
+          videos={siteContent.aboutVideos}
+          lang={lang}
+          heading={lang === 'bn' ? 'অভিলাষ পরিচিতি ভিডিও' : 'About Avilash Videos'}
+        />
 
         {/* Vision & Mission */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-6">

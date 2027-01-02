@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Calendar, User } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PageHeroBanner, SafeImage } from '../components/HeritageOrnament';
+import { MediaVideoSection } from '../components/MediaVideoSection';
 import { AppModal } from '../components/ui/AppModal';
 import type { ArticleCategory, ArticleItem } from '../types';
 
@@ -203,6 +204,13 @@ export function ArticlesPage() {
                   </div>
                 </div>
               ) : null}
+              <MediaVideoSection
+                videos={activeArticle.videos}
+                lang={lang}
+                heading={lang === 'bn' ? 'সম্পর্কিত ভিডিও' : 'Related Videos'}
+                compact
+                className="pt-4 border-t border-[#7B1E13]/15"
+              />
             </div>
           </div>
         ) : null}

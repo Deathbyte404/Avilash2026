@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   query,
@@ -66,9 +67,18 @@ function makeDocId(prefix: string): string {
 }
 
 // ---- Site Content ----
+async function readLatestSiteContentDoc() {
+  const ref = doc(db, 'siteContent', 'main');
+  try {
+    return await getDocFromServer(ref);
+  } catch {
+    return await getDoc(ref);
+  }
+}
+
 export async function fetchSiteContent(): Promise<SiteContent> {
   try {
-    const snap = await getDoc(doc(db, 'siteContent', 'main'));
+    const snap = await readLatestSiteContentDoc();
     if (snap.exists()) {
       return { ...DEFAULT_SITE_CONTENT, ...(snap.data() as Partial<SiteContent>) };
     }
@@ -81,7 +91,7 @@ export async function fetchSiteContent(): Promise<SiteContent> {
 
 export async function fetchSiteContentWithStatus(): Promise<{ content: SiteContent; exists: boolean }> {
   try {
-    const snap = await getDoc(doc(db, 'siteContent', 'main'));
+    const snap = await readLatestSiteContentDoc();
     if (snap.exists()) {
       return {
         content: { ...DEFAULT_SITE_CONTENT, ...(snap.data() as Partial<SiteContent>) },

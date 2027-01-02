@@ -1,7 +1,20 @@
-import type { MediaImageItem } from '../types';
+import type { MediaImageItem, MediaVideoItem } from '../types';
 
 export const HERO_CACHE_STORAGE_KEY = 'avilash_hero_cache_v1';
 export const DEFAULT_HERO_SLIDE_DURATION_SEC = 3;
+export const DEFAULT_MAX_MULTI_VIDEOS = 15;
+export const MAX_VIDEO_URL_LENGTH = 1000;
+
+export interface VideoUrlEntry {
+  id: string;
+  url: string;
+  titleEn: string;
+  titleBn: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  thumbnailUrl: string;
+  published: boolean;
+}
 
 export interface HeroCachePayload {
   heroImageUrl: string;
@@ -318,3 +331,156 @@ export function writeHeroCache(payload: Partial<HeroCachePayload>): void {
     // ignore storage quota errors
   }
 }
+
+/**
+ * Clears any stale cached hero metadata from localStorage.
+ */
+export function clearHeroCache(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.removeItem(HERO_CACHE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Maintains a single dynamic `<link rel="preload" as="image">` tag in document.head
+ * for the primary hero image without leaving stale preload tags behind.
+ */
+export function syncHeroPreloadLink(url: string | undefined | null): void {
+  if (typeof document === 'undefined' || !document.head) return;
+  const clean = (url || '').trim();
+  const existing = document.head.querySelector('link[data-avilash-hero-preload="true"]');
+  if (!clean || !isSafeDisplayImageUrl(clean)) {
+    existing?.remove();
+    return;
+  }
+  if (existing && existing.getAttribute('href') === clean) return;
+  existing?.remove();
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.href = clean;
+  link.setAttribute('data-avilash-hero-preload', 'true');
+  link.setAttribute('fetchpriority', 'high');
+  document.head.appendChild(link);
+}
+
+/**
+ * Creates a blank VideoUrlEntry with a stable local key for the Admin multi-video editor.
+ */
+export function createEmptyVideoEntry(seed?: number): VideoUrlEntry {
+  const uniq = `${Date.now()}-${seed ?? Math.random().toString(36).slice(2, 8)}`;
+  return {
+    id: `vid-${uniq}`,
+    url: '',
+    titleEn: '',
+    titleBn: '',
+    descriptionEn: '',
+    descriptionBn: '',
+    thumbnailUrl: '',
+    published: true,
+  };
+}
+
+/**
+ * Normalizes raw Firestore `videos` list items into editable form entries.
+ */
+export function normalizeVideoEntries(raw: unknown): VideoUrlEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .slice(0, DEFAULT_MAX_MULTI_VIDEOS)
+    .map((item, idx) => ({
+      id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `vid-init-${idx}`,
+      url: typeof item.url === 'string' ? item.url : '',
+      titleEn: typeof item.titleEn === 'string' ? item.titleEn : '',
+      titleBn: typeof item.titleBn === 'string' ? item.titleBn : '',
+      descriptionEn: typeof item.descriptionEn === 'string' ? item.descriptionEn : '',
+      descriptionBn: typeof item.descriptionBn === 'string' ? item.descriptionBn : '',
+      thumbnailUrl: typeof item.thumbnailUrl === 'string' ? item.thumbnailUrl : '',
+      published: item.published !== false,
+    }));
+}
+
+/**
+ * Validates optional video entries before saving to Firestore.
+ * Returns a user-facing error message or null when all entered entries are valid.
+ */
+export function findInvalidVideoUrlError(entries: VideoUrlEntry[], sectionLabel: string): string | null {
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const url = (entry.url || '').trim();
+    const thumb = (entry.thumbnailUrl || '').trim();
+    if (!url) continue;
+    if (url.length > MAX_VIDEO_URL_LENGTH) {
+      return `${sectionLabel}: Video ${i + 1} URL is too long (max ${MAX_VIDEO_URL_LENGTH} characters).`;
+    }
+    if (!isSafeHttpUrl(url)) {
+      return `${sectionLabel}: Video ${i + 1} must be a valid http:// or https:// URL.`;
+    }
+    if (thumb && (thumb.length > 2000 || !isSafeDisplayImageUrl(thumb))) {
+      return `${sectionLabel}: Video ${i + 1} thumbnail must be a valid image URL.`;
+    }
+    if (!entry.titleEn.trim() && !entry.titleBn.trim()) {
+      return `${sectionLabel}: Please add a title for Video ${i + 1}.`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Builds a clean Firestore-safe array of MediaVideoItem objects (no undefined values).
+ */
+export function buildMediaVideoListPayload(
+  entries: unknown,
+  maxItems: number = DEFAULT_MAX_MULTI_VIDEOS
+): MediaVideoItem[] {
+  if (!Array.isArray(entries)) return [];
+  const out: MediaVideoItem[] = [];
+  for (const raw of entries) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<MediaVideoItem>;
+    const url = typeof item.url === 'string' ? item.url.trim() : '';
+    if (!url || url.length > MAX_VIDEO_URL_LENGTH || !isSafeHttpUrl(url)) continue;
+
+    const titleEn = (typeof item.titleEn === 'string' ? item.titleEn.trim() : '').slice(0, 180);
+    const titleBn = (typeof item.titleBn === 'string' ? item.titleBn.trim() : '').slice(0, 200);
+    const descriptionEn = (typeof item.descriptionEn === 'string' ? item.descriptionEn.trim() : '').slice(0, 1000);
+    const descriptionBn = (typeof item.descriptionBn === 'string' ? item.descriptionBn.trim() : '').slice(0, 1000);
+    const rawThumb = typeof item.thumbnailUrl === 'string' ? item.thumbnailUrl.trim() : '';
+    const thumbnailUrl = rawThumb && rawThumb.length <= 2000 && isSafeDisplayImageUrl(rawThumb) ? rawThumb : '';
+
+    const clean: MediaVideoItem = {
+      url,
+      titleEn: titleEn || titleBn || 'Video',
+      published: item.published !== false,
+    };
+    if (titleBn) clean.titleBn = titleBn;
+    if (descriptionEn) clean.descriptionEn = descriptionEn;
+    if (descriptionBn) clean.descriptionBn = descriptionBn;
+    if (thumbnailUrl) clean.thumbnailUrl = thumbnailUrl;
+
+    out.push(clean);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+/**
+ * Returns only published, safe, playable/linkable videos from an optional list.
+ */
+export function filterPublishedVideos(
+  list: MediaVideoItem[] | undefined | null
+): MediaVideoItem[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (item) =>
+      Boolean(item) &&
+      item.published !== false &&
+      typeof item.url === 'string' &&
+      parseVideoSource(item.url).kind !== 'invalid'
+  );
+}
+

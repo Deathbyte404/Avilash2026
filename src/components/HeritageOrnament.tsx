@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { AVILASH_LOGO_CIRCLE_URL } from '../data/seedData';
 
@@ -94,19 +94,37 @@ export function SafeImage({
   alt,
   className = '',
   fallbackTitle,
+  loading = 'lazy',
+  fetchPriority = 'auto',
+  decoding = 'async',
+  pending = false,
 }: {
   src: string;
   alt: string;
   className?: string;
   fallbackTitle?: string;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'low' | 'auto';
+  decoding?: 'sync' | 'async' | 'auto';
+  pending?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const cleanSrc = (src || '').trim();
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const hasFailed = Boolean(cleanSrc) && failedSrc === cleanSrc;
+  const isLoaded = Boolean(cleanSrc) && loadedSrc === cleanSrc;
 
-  if (!src || failed) {
+  if (!cleanSrc && pending) {
+    return (
+      <div
+        className={`bg-gradient-to-br from-[#3D1425] via-[#4E182B] to-[#2A0E19] animate-pulse ${className}`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  if (!cleanSrc || hasFailed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#3D1425] via-[#641E32] to-[#2B0E1A] text-[#F8F3E9] p-6 text-center ${className}`}
@@ -123,11 +141,18 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      key={cleanSrc}
+      src={cleanSrc}
       alt={alt}
+      loading={loading}
+      decoding={decoding}
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={className}
+      onLoad={() => setLoadedSrc(cleanSrc)}
+      onError={() => setFailedSrc(cleanSrc)}
+      className={`${className} transition-opacity duration-300 ${
+        isLoaded ? 'opacity-100' : 'opacity-0'
+      }`}
     />
   );
 }

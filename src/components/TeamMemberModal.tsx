@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { mergeDisplayImages } from '../utils/imageUrls';
 import { RulebookDivider, SafeImage } from './HeritageOrnament';
+import { MediaVideoSection } from './MediaVideoSection';
 import type { Language, TeamGroup, TeamProfile } from '../types';
 
 const GROUP_LABELS: Record<TeamGroup, { en: string; bn: string }> = {
@@ -318,6 +319,14 @@ export function TeamMemberModal({ member, lang, onClose }: TeamMemberModalProps)
                     </div>
                   </div>
                 </div>
+
+                <MediaVideoSection
+                  videos={member.videos}
+                  lang={lang}
+                  heading={lang === 'bn' ? 'সদস্যের ভিডিওসমূহ' : 'Featured Videos'}
+                  compact
+                  className="pt-4 border-t border-[#7B1E13]/15"
+                />
               </div>
             </div>
 

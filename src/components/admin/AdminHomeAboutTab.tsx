@@ -7,12 +7,19 @@ import {
   normalizeImageUrlEntries,
   validateImageUrlValue,
 } from '../../utils/imageUrls';
-import { clampHeroSlideDuration } from '../../utils/media';
+import {
+  buildMediaVideoListPayload,
+  clampHeroSlideDuration,
+  DEFAULT_MAX_MULTI_VIDEOS,
+  findInvalidVideoUrlError,
+  normalizeVideoEntries,
+} from '../../utils/media';
 import { EDITABLE_LINK_ROUTES, formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
 import { ImageUrlField } from './ImageUrlField';
 import { MultiImageUrlField } from './MultiImageUrlField';
+import { MultiVideoUrlField } from './MultiVideoUrlField';
 import type { SiteContent } from '../../types';
 
 export function AdminHomeAboutTab({
@@ -63,11 +70,15 @@ export function AdminHomeAboutTab({
     const heroEntries = normalizeImageUrlEntries(draft.heroImages);
     const aboutPreviewEntries = normalizeImageUrlEntries(draft.aboutPreviewImages);
     const aboutEntries = normalizeImageUrlEntries(draft.aboutImages);
+    const homeVideoEntries = normalizeVideoEntries(draft.homeVideos);
+    const aboutVideoEntries = normalizeVideoEntries(draft.aboutVideos);
 
     const multiErr =
       findInvalidImageUrlError(heroEntries, 'Additional Hero Images') ||
       findInvalidImageUrlError(aboutPreviewEntries, 'About Preview Gallery') ||
-      findInvalidImageUrlError(aboutEntries, 'About Page Gallery');
+      findInvalidImageUrlError(aboutEntries, 'About Page Gallery') ||
+      findInvalidVideoUrlError(homeVideoEntries, 'Homepage Section Videos') ||
+      findInvalidVideoUrlError(aboutVideoEntries, 'About Page Videos');
     if (multiErr) {
       onFeedback(multiErr, true);
       return;
@@ -81,6 +92,8 @@ export function AdminHomeAboutTab({
       heroImages: buildMediaImageListPayload(heroEntries, 20),
       aboutPreviewImages: buildMediaImageListPayload(aboutPreviewEntries, 20),
       aboutImages: buildMediaImageListPayload(aboutEntries, 20),
+      homeVideos: buildMediaVideoListPayload(homeVideoEntries, DEFAULT_MAX_MULTI_VIDEOS),
+      aboutVideos: buildMediaVideoListPayload(aboutVideoEntries, DEFAULT_MAX_MULTI_VIDEOS),
       heroSlideshowEnabled: draft.heroSlideshowEnabled !== false,
       heroSlideDurationSec: clampHeroSlideDuration(draft.heroSlideDurationSec),
     };
@@ -259,6 +272,21 @@ export function AdminHomeAboutTab({
             />
           </section>
 
+          {/* Optional Homepage Section Videos (separate from Hero image slideshow) */}
+          <section className="bg-[#FCF9F2] border border-[#7B1E13]/25 p-5 sm:p-6 rounded-sm space-y-4">
+            <h3 className="font-serif-display text-base font-semibold text-[#641E32] border-b border-[#7B1E13]/15 pb-2">
+              Homepage Section Videos (Optional)
+            </h3>
+            <MultiVideoUrlField
+              label="Featured Homepage Videos (URL-Based)"
+              value={normalizeVideoEntries(draft.homeVideos)}
+              onChange={(next) =>
+                setField('homeVideos', next)
+              }
+              helperText="Optional videos shown in a dedicated section below the welcome area (Hero background remains image-only slideshow). Leave empty to hide."
+            />
+          </section>
+
           {/* Featured Sections Toggles & Headings */}
           <section className="bg-[#FCF9F2] border border-[#7B1E13]/25 p-5 sm:p-6 rounded-sm space-y-4">
             <h3 className="font-serif-display text-base font-semibold text-[#641E32] border-b border-[#7B1E13]/15 pb-2">
@@ -381,6 +409,14 @@ export function AdminHomeAboutTab({
               }
               helperText="Optional extra images shown in a responsive gallery grid on the About page."
             />
+            <div className="pt-3 border-t border-[#7B1E13]/15">
+              <MultiVideoUrlField
+                label="About Page Videos (Optional — Multiple URLs)"
+                value={normalizeVideoEntries(draft.aboutVideos)}
+                onChange={(next) => setField('aboutVideos', next)}
+                helperText="Add optional introduction or club documentary videos (YouTube, Vimeo, Google Drive, or MP4). Hidden when empty."
+              />
+            </div>
           </section>
 
           {/* Vision & Mission */}
