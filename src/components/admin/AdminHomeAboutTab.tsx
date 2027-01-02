@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Save } from 'lucide-react';
+import { safelyDeleteUnusedBlobs } from '../../lib/blobClient';
 import { saveSiteContent } from '../../lib/firestoreService';
+import { isVercelBlobUrl } from '../../utils/blobUpload';
 import {
   buildMediaImageListPayload,
   findInvalidImageUrlError,
@@ -17,8 +19,8 @@ import {
 import { EDITABLE_LINK_ROUTES, formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { AppModal } from '../ui/AppModal';
-import { ImageUrlField } from './ImageUrlField';
-import { MultiImageUrlField } from './MultiImageUrlField';
+import { ImageUploadField } from './ImageUploadField';
+import { MultiImageUploadField } from './MultiImageUploadField';
 import { MultiVideoUrlField } from './MultiVideoUrlField';
 import type { SiteContent } from '../../types';
 
@@ -91,8 +93,11 @@ export function AdminHomeAboutTab({
     const cleanedContent: SiteContent = {
       ...draft,
       heroImageUrl: (draft.heroImageUrl || '').trim(),
+      heroImagePathname: isVercelBlobUrl(draft.heroImageUrl) ? (draft.heroImagePathname || '').trim() : '',
       aboutPreviewImageUrl: (draft.aboutPreviewImageUrl || '').trim(),
+      aboutPreviewImagePathname: isVercelBlobUrl(draft.aboutPreviewImageUrl) ? (draft.aboutPreviewImagePathname || '').trim() : '',
       aboutImageUrl: (draft.aboutImageUrl || '').trim(),
+      aboutImagePathname: isVercelBlobUrl(draft.aboutImageUrl) ? (draft.aboutImagePathname || '').trim() : '',
       heroImages: buildMediaImageListPayload(heroEntries, 20),
       aboutPreviewImages: buildMediaImageListPayload(aboutPreviewEntries, 20),
       aboutImages: buildMediaImageListPayload(aboutEntries, 20),
@@ -102,9 +107,32 @@ export function AdminHomeAboutTab({
       heroSlideDurationSec: clampHeroSlideDuration(draft.heroSlideDurationSec),
     };
 
+    const previousBlobs: Array<{ url: string; pathname?: string }> = [
+      { url: siteContent.heroImageUrl || '', pathname: siteContent.heroImagePathname },
+      { url: siteContent.aboutPreviewImageUrl || '', pathname: siteContent.aboutPreviewImagePathname },
+      { url: siteContent.aboutImageUrl || '', pathname: siteContent.aboutImagePathname },
+      ...(siteContent.heroImages || []).map((i) => ({ url: i.url, pathname: i.pathname })),
+      ...(siteContent.aboutPreviewImages || []).map((i) => ({ url: i.url, pathname: i.pathname })),
+      ...(siteContent.aboutImages || []).map((i) => ({ url: i.url, pathname: i.pathname })),
+    ].filter((it) => isVercelBlobUrl(it.url));
+
+    const nextBlobUrls = new Set<string>([
+      cleanedContent.heroImageUrl,
+      cleanedContent.aboutPreviewImageUrl || '',
+      cleanedContent.aboutImageUrl || '',
+      ...(cleanedContent.heroImages || []).map((i) => i.url),
+      ...(cleanedContent.aboutPreviewImages || []).map((i) => i.url),
+      ...(cleanedContent.aboutImages || []).map((i) => i.url),
+    ].filter(Boolean));
+
+    const removedBlobs = previousBlobs.filter((b) => !nextBlobUrls.has(b.url));
+
     setSaving(true);
     try {
       await saveSiteContent(cleanedContent, uid);
+      if (removedBlobs.length > 0) {
+        void safelyDeleteUnusedBlobs(removedBlobs);
+      }
       await onPublished();
       onFeedback(
         `${mode === 'home' ? 'Home Page' : 'About Page'} content saved and published live.`
@@ -165,23 +193,27 @@ export function AdminHomeAboutTab({
               <TextField label="Hero Description (বাংলা)" type="textarea" value={draft.heroDescriptionBn} onChange={(v) => setField('heroDescriptionBn', v)} />
             </div>
 
-            <ImageUrlField
-              label="Primary Hero Background Image URL"
+            <ImageUploadField
+              label="Primary Hero Background Image"
+              folder="images/home"
               value={draft.heroImageUrl}
-              onChange={(url) => setField('heroImageUrl', url)}
+              pathname={draft.heroImagePathname}
+              onChange={(url, meta) => {
+                setField('heroImageUrl', url);
+                setField('heroImagePathname', meta?.pathname || '');
+              }}
+              helperText="Drag and drop your hero background image. It uploads permanently to Vercel Blob storage."
             />
 
-            <MultiImageUrlField
-              label="Additional Hero / Slideshow Images (Multiple URLs)"
+            <MultiImageUploadField
+              label="Additional Hero / Slideshow Images"
+              folder="images/home"
               maxImages={20}
               value={normalizeImageUrlEntries(draft.heroImages)}
               onChange={(next) =>
-                setField(
-                  'heroImages',
-                  next.map((it) => ({ url: it.url, caption: it.caption || '' }))
-                )
+                setField('heroImages', buildMediaImageListPayload(next, 20))
               }
-              helperText="Add multiple image URLs for the automatic Homepage hero slideshow. You can edit URLs, remove, or reorder them anytime."
+              helperText="Drag and drop multiple images for the automatic Homepage hero slideshow. You can reorder or remove them anytime."
             />
 
             <div className="bg-[#F8F3E9] border border-[#7B1E13]/20 rounded-md p-4 space-y-3">
@@ -257,20 +289,23 @@ export function AdminHomeAboutTab({
               <TextField label="Preview Heading (English)" value={draft.aboutPreviewHeadingEn || ''} onChange={(v) => setField('aboutPreviewHeadingEn', v)} />
               <TextField label="Preview Heading (বাংলা)" value={draft.aboutPreviewHeadingBn || ''} onChange={(v) => setField('aboutPreviewHeadingBn', v)} />
             </div>
-            <ImageUrlField
-              label="Primary About Preview Image URL"
+            <ImageUploadField
+              label="Primary About Preview Image"
+              folder="images/home"
               value={draft.aboutPreviewImageUrl || ''}
-              onChange={(url) => setField('aboutPreviewImageUrl', url)}
+              pathname={draft.aboutPreviewImagePathname}
+              onChange={(url, meta) => {
+                setField('aboutPreviewImageUrl', url);
+                setField('aboutPreviewImagePathname', meta?.pathname || '');
+              }}
             />
-            <MultiImageUrlField
-              label="Additional About Preview Images (Multiple URLs)"
+            <MultiImageUploadField
+              label="Additional About Preview Images"
+              folder="images/home"
               maxImages={20}
               value={normalizeImageUrlEntries(draft.aboutPreviewImages)}
               onChange={(next) =>
-                setField(
-                  'aboutPreviewImages',
-                  next.map((it) => ({ url: it.url, caption: it.caption || '' }))
-                )
+                setField('aboutPreviewImages', buildMediaImageListPayload(next, 20))
               }
               helperText="Optional extra images displayed below the About preview photo on the Homepage."
             />
@@ -396,20 +431,23 @@ export function AdminHomeAboutTab({
               <TextField label="Story Paragraph 2 (English)" type="textarea" rows={4} value={draft.storyExtraEn || ''} onChange={(v) => setField('storyExtraEn', v)} />
               <TextField label="Story Paragraph 2 (বাংলা)" type="textarea" rows={4} value={draft.storyExtraBn || ''} onChange={(v) => setField('storyExtraBn', v)} />
             </div>
-            <ImageUrlField
-              label="Primary About Page Story Image URL"
+            <ImageUploadField
+              label="Primary About Page Story Image"
+              folder="images/about"
               value={draft.aboutImageUrl || ''}
-              onChange={(url) => setField('aboutImageUrl', url)}
+              pathname={draft.aboutImagePathname}
+              onChange={(url, meta) => {
+                setField('aboutImageUrl', url);
+                setField('aboutImagePathname', meta?.pathname || '');
+              }}
             />
-            <MultiImageUrlField
-              label="Additional About Page Images (Multiple URLs)"
+            <MultiImageUploadField
+              label="Additional About Page Images"
+              folder="images/about"
               maxImages={20}
               value={normalizeImageUrlEntries(draft.aboutImages)}
               onChange={(next) =>
-                setField(
-                  'aboutImages',
-                  next.map((it) => ({ url: it.url, caption: it.caption || '' }))
-                )
+                setField('aboutImages', buildMediaImageListPayload(next, 20))
               }
               helperText="Optional extra images shown in a responsive gallery grid on the About page."
             />

@@ -4,9 +4,14 @@ import { isValidSafeUrl } from './validation';
 export interface ImageUrlEntry {
   id: string;
   url: string;
+  pathname?: string;
+  title?: string;
+  alt?: string;
   caption?: string;
   captionEn?: string;
   captionBn?: string;
+  size?: number;
+  contentType?: string;
 }
 
 export const MAX_IMAGE_URL_LENGTH = 2000;
@@ -40,9 +45,14 @@ export function normalizeImageUrlEntries(raw: unknown): ImageUrlEntry[] {
     return {
       id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : `img-${idx}`,
       url: typeof obj.url === 'string' ? obj.url : '',
+      ...(typeof obj.pathname === 'string' && obj.pathname.trim() ? { pathname: obj.pathname.trim() } : {}),
+      ...(typeof obj.title === 'string' && obj.title.trim() ? { title: obj.title } : {}),
+      ...(typeof obj.alt === 'string' && obj.alt.trim() ? { alt: obj.alt } : {}),
       caption: typeof obj.caption === 'string' ? obj.caption : '',
       captionEn: typeof obj.captionEn === 'string' ? obj.captionEn : '',
       captionBn: typeof obj.captionBn === 'string' ? obj.captionBn : '',
+      ...(typeof obj.size === 'number' && Number.isFinite(obj.size) ? { size: obj.size } : {}),
+      ...(typeof obj.contentType === 'string' && obj.contentType.trim() ? { contentType: obj.contentType.trim() } : {}),
     };
   });
 }
@@ -65,7 +75,9 @@ export function addImageUrlEntry(
 export function updateImageUrlEntry(
   items: ImageUrlEntry[],
   index: number,
-  patch: Partial<Pick<ImageUrlEntry, 'url' | 'caption' | 'captionEn' | 'captionBn'>>
+  patch: Partial<
+    Pick<ImageUrlEntry, 'url' | 'pathname' | 'title' | 'alt' | 'caption' | 'captionEn' | 'captionBn' | 'size' | 'contentType'>
+  >
 ): ImageUrlEntry[] {
   return items.map((item, idx) => (idx === index ? { ...item, ...patch } : item));
 }
@@ -171,6 +183,7 @@ const EXPIRING_HOST_RULES: Array<{
 ];
 
 const PERMANENT_HOST_LABELS: Array<{ match: (h: string) => boolean; name: string }> = [
+  { match: (h) => h.endsWith('.public.blob.vercel-storage.com'), name: 'Vercel Blob' },
   { match: (h) => h === 'res.cloudinary.com', name: 'Cloudinary' },
   { match: (h) => h === 'i.postimg.cc', name: 'Postimages' },
   { match: (h) => h === 'i.ibb.co' || h === 'i.ibb.co.com', name: 'ImgBB' },
@@ -489,10 +502,28 @@ export function buildMediaImageListPayload(
   maxImages = DEFAULT_MAX_MULTI_IMAGES
 ): MediaImageItem[] {
   return items
-    .map((item) => ({
-      url: (item.url || '').trim(),
-      caption: (item.caption || '').trim().slice(0, 200),
-    }))
+    .map((item): MediaImageItem => {
+      const out: MediaImageItem = {
+        url: (item.url || '').trim(),
+        caption: (item.caption || '').trim().slice(0, 200),
+      };
+      if (typeof item.pathname === 'string' && item.pathname.trim()) {
+        out.pathname = item.pathname.trim().slice(0, 300);
+      }
+      if (typeof item.title === 'string' && item.title.trim()) {
+        out.title = item.title.trim().slice(0, 120);
+      }
+      if (typeof item.alt === 'string' && item.alt.trim()) {
+        out.alt = item.alt.trim().slice(0, 180);
+      }
+      if (typeof item.size === 'number' && Number.isFinite(item.size) && item.size > 0) {
+        out.size = Math.round(item.size);
+      }
+      if (typeof item.contentType === 'string' && item.contentType.trim()) {
+        out.contentType = item.contentType.trim().slice(0, 60);
+      }
+      return out;
+    })
     .filter((item) => item.url.length > 0 && isValidSafeUrl(item.url) && item.url.length <= MAX_IMAGE_URL_LENGTH)
     .slice(0, maxImages);
 }
@@ -507,13 +538,31 @@ export function buildGalleryAlbumPhotosPayload(
       return u.length > 0 && isValidSafeUrl(u) && u.length <= MAX_IMAGE_URL_LENGTH;
     })
     .slice(0, maxImages)
-    .map((item, idx) => ({
-      id: item.id || `photo-${Date.now()}-${idx}`,
-      url: item.url.trim(),
-      captionEn: (item.captionEn || '').trim().slice(0, 200),
-      captionBn: (item.captionBn || '').trim().slice(0, 240),
-      orderIndex: idx + 1,
-    }));
+    .map((item, idx): GalleryAlbumPhoto => {
+      const photo: GalleryAlbumPhoto = {
+        id: item.id || `photo-${Date.now()}-${idx}`,
+        url: item.url.trim(),
+        captionEn: (item.captionEn || '').trim().slice(0, 200),
+        captionBn: (item.captionBn || '').trim().slice(0, 240),
+        orderIndex: idx + 1,
+      };
+      if (typeof item.pathname === 'string' && item.pathname.trim()) {
+        photo.pathname = item.pathname.trim().slice(0, 300);
+      }
+      if (typeof item.title === 'string' && item.title.trim()) {
+        photo.title = item.title.trim().slice(0, 120);
+      }
+      if (typeof item.alt === 'string' && item.alt.trim()) {
+        photo.alt = item.alt.trim().slice(0, 180);
+      }
+      if (typeof item.size === 'number' && Number.isFinite(item.size) && item.size > 0) {
+        photo.size = Math.round(item.size);
+      }
+      if (typeof item.contentType === 'string' && item.contentType.trim()) {
+        photo.contentType = item.contentType.trim().slice(0, 60);
+      }
+      return photo;
+    });
 }
 
 /**

@@ -10,16 +10,17 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
+import { safelyDeleteUnusedBlobs } from '../../lib/blobClient';
 import {
   deleteAdminDoc,
   deleteDemoRecordsBatch,
   togglePublishedAdmin,
   upsertAdminDoc,
 } from '../../lib/firestoreService';
+import { isVercelBlobUrl } from '../../utils/blobUpload';
 import { classifyDemoRecord } from '../../utils/demoContent';
 import {
   buildGalleryAlbumPhotosPayload,
-  createEmptyImageUrlEntry,
   findInvalidImageUrlError,
   MAX_ALBUM_IMAGES,
   validateImageUrlValue,
@@ -36,8 +37,8 @@ import { formatErrorForUser } from '../../utils/validation';
 import { SafeImage } from '../HeritageOrnament';
 import { MediaVideoSection } from '../MediaVideoSection';
 import { AppModal } from '../ui/AppModal';
-import { ImageUrlField } from './ImageUrlField';
-import { MultiImageUrlField } from './MultiImageUrlField';
+import { ImageUploadField } from './ImageUploadField';
+import { MultiImageUploadField } from './MultiImageUploadField';
 import { MultiVideoUrlField } from './MultiVideoUrlField';
 import type { GalleryAlbum, GalleryCategory } from '../../types';
 
@@ -57,6 +58,7 @@ interface AlbumDraft {
   descriptionBn: string;
   category: GalleryCategory;
   coverImageUrl: string;
+  coverImagePathname?: string;
   photos: ImageUrlEntry[];
   videos: VideoUrlEntry[];
   isSample: boolean;
@@ -70,6 +72,7 @@ const EMPTY_ALBUM: AlbumDraft = {
   descriptionBn: '',
   category: 'Performances',
   coverImageUrl: '',
+  coverImagePathname: '',
   photos: [],
   videos: [],
   isSample: false,
@@ -116,7 +119,7 @@ export function AdminGalleryAlbumsTab({
     setEditingId(null);
     setDraft({
       ...EMPTY_ALBUM,
-      photos: [createEmptyImageUrlEntry('photo')],
+      photos: [],
     });
     setFormError(null);
     setModalOpen(true);
@@ -131,11 +134,17 @@ export function AdminGalleryAlbumsTab({
       descriptionBn: alb.descriptionBn || '',
       category: alb.category,
       coverImageUrl: alb.coverImageUrl || alb.photos?.[0]?.url || '',
+      coverImagePathname: alb.coverImagePathname || '',
       photos: (alb.photos || []).map((p, idx) => ({
         id: p.id || `photo-${idx}`,
         url: p.url,
+        pathname: p.pathname,
+        title: p.title,
+        alt: p.alt,
         captionEn: p.captionEn || '',
         captionBn: p.captionBn || '',
+        size: p.size,
+        contentType: p.contentType,
       })),
       videos: normalizeVideoEntries(alb.videos),
       isSample: Boolean(alb.isSample),
@@ -185,7 +194,19 @@ export function AdminGalleryAlbumsTab({
     const photos = buildGalleryAlbumPhotosPayload(draft.photos, MAX_ALBUM_IMAGES);
     const videos = buildMediaVideoListPayload(draft.videos, DEFAULT_MAX_MULTI_VIDEOS);
     const coverImageUrl = draft.coverImageUrl.trim() || photos[0]?.url || '';
+    const coverImagePathname = isVercelBlobUrl(coverImageUrl)
+      ? (draft.coverImagePathname || photos.find((p) => p.url === coverImageUrl)?.pathname || '').trim()
+      : '';
     const published = overridePublished !== undefined ? overridePublished : draft.published;
+
+    const previousBlobs = existingAlbum
+      ? [
+          { url: existingAlbum.coverImageUrl || '', pathname: existingAlbum.coverImagePathname },
+          ...(existingAlbum.photos || []).map((p) => ({ url: p.url, pathname: p.pathname })),
+        ].filter((b) => isVercelBlobUrl(b.url))
+      : [];
+    const nextBlobUrls = new Set([coverImageUrl, ...photos.map((p) => p.url)].filter(Boolean));
+    const removedBlobs = previousBlobs.filter((b) => !nextBlobUrls.has(b.url));
 
     setSaving(true);
     try {
@@ -196,11 +217,15 @@ export function AdminGalleryAlbumsTab({
         descriptionBn: draft.descriptionBn.trim(),
         category: draft.category,
         coverImageUrl,
+        ...(coverImagePathname || editingId ? { coverImagePathname } : {}),
         photos,
         videos,
         isSample: Boolean(draft.isSample),
         published,
       });
+      if (removedBlobs.length > 0) {
+        void safelyDeleteUnusedBlobs(removedBlobs);
+      }
       await onRefresh();
       setModalOpen(false);
       onFeedback(
@@ -218,11 +243,18 @@ export function AdminGalleryAlbumsTab({
   };
 
   const handleDelete = async (alb: GalleryAlbum) => {
-    if (!window.confirm(`Delete album "${alb.titleEn}" and its ${alb.photos?.length || 0} photo link(s)?`)) {
+    if (!window.confirm(`Delete album "${alb.titleEn}" and its ${alb.photos?.length || 0} photo(s)?`)) {
       return;
     }
+    const candidateBlobs = [
+      { url: alb.coverImageUrl || '', pathname: alb.coverImagePathname },
+      ...(alb.photos || []).map((p) => ({ url: p.url, pathname: p.pathname })),
+    ].filter((b) => isVercelBlobUrl(b.url));
     try {
       await deleteAdminDoc('galleryAlbums', alb.id);
+      if (candidateBlobs.length > 0) {
+        void safelyDeleteUnusedBlobs(candidateBlobs);
+      }
       await onRefresh();
       if (editingId === alb.id) setModalOpen(false);
       onFeedback(`Deleted album "${alb.titleEn}".`);
@@ -292,7 +324,7 @@ export function AdminGalleryAlbumsTab({
             </h2>
             <p className="text-xs text-[#5A4A42]">
               {albums.length} album(s) ·{' '}
-              {albums.reduce((acc, a) => acc + (a.photos?.length || 0), 0)} total image URL(s)
+              {albums.reduce((acc, a) => acc + (a.photos?.length || 0), 0)} total photo(s)
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -346,7 +378,7 @@ export function AdminGalleryAlbumsTab({
           <Images className="w-8 h-8 text-[#7B1E13]/70 mx-auto mb-2" />
           <p className="text-sm text-[#5A4A42]">
             {albums.length === 0
-              ? 'No photo albums yet. Click "Create New Album" to add multiple image URLs with live previews.'
+              ? 'No photo albums yet. Click "Create New Album" to drag and drop multiple photos.'
               : 'No albums match your filter.'}
           </p>
         </div>
@@ -645,10 +677,11 @@ export function AdminGalleryAlbumsTab({
             </div>
           </div>
 
-          {/* Multiple Image URLs */}
+          {/* Multiple Photo Drag & Drop Uploads */}
           <div className="pt-2 border-t border-[#7B1E13]/15">
-            <MultiImageUrlField
-              label="Album Photographs (Multiple Image URLs)"
+            <MultiImageUploadField
+              label="Album Photographs"
+              folder="images/gallery"
               bilingualCaptions
               maxImages={MAX_ALBUM_IMAGES}
               value={draft.photos}
@@ -657,19 +690,30 @@ export function AdminGalleryAlbumsTab({
                   ...prev,
                   photos,
                   coverImageUrl: prev.coverImageUrl || photos.find((p) => p.url.trim())?.url || '',
+                  coverImagePathname:
+                    prev.coverImagePathname ||
+                    photos.find((p) => p.url.trim())?.pathname ||
+                    '',
                 }))
               }
-              helperText="Paste direct image URLs (https://...), preview each photo, reorder with Up/Down buttons, or click + Add a New Image to add more."
+              helperText="Drag and drop multiple photos at once. Reorder with Up/Down arrows and add optional English/Bengali captions, titles, or alt text."
             />
           </div>
 
-          {/* Optional Cover Image URL Override */}
+          {/* Optional Cover Image Override */}
           <div className="pt-2 border-t border-[#7B1E13]/15">
-            <ImageUrlField
-              label="Album Cover Image URL (Optional — defaults to first album image)"
-              showPresets={false}
+            <ImageUploadField
+              label="Album Cover Image (Optional — defaults to first album photo)"
+              folder="images/gallery"
               value={draft.coverImageUrl}
-              onChange={(url) => setDraft((prev) => ({ ...prev, coverImageUrl: url }))}
+              pathname={draft.coverImagePathname}
+              onChange={(url, meta) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  coverImageUrl: url,
+                  coverImagePathname: meta?.pathname || '',
+                }))
+              }
             />
           </div>
 

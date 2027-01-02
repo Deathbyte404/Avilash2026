@@ -54,6 +54,7 @@ import { AdminImageHealthTab } from '../components/admin/AdminImageHealthTab';
 import { AdminMembersTab } from '../components/admin/AdminMembersTab';
 import { AdminSimulatorSongsTab } from '../components/admin/AdminSimulatorSongsTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
+import { AdminStorageUsageCard } from '../components/admin/AdminStorageUsageCard';
 import { collectDemoEntries } from '../utils/demoContent';
 import type {
   AchievementItem,
@@ -685,6 +686,8 @@ export function AdminPage() {
                 <StatCard label="Total Events" value={events.length} />
               </div>
 
+              <AdminStorageUsageCard compact />
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-[#FCF9F2] border border-[#7B1E13]/25 p-5 rounded-sm space-y-2">
                   <h2 className="font-serif-display font-semibold text-[#3D1425]">
@@ -796,6 +799,7 @@ export function AdminPage() {
               title="Departments Management"
               entitySingular="Department"
               collectionName="departments"
+              uploadFolder="images/departments"
               items={departments as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -868,12 +872,12 @@ export function AdminPage() {
                   type: 'stringList',
                   rows: 3,
                 },
-                { key: 'imageUrl', label: 'Department Cover Image URL', type: 'image' },
+                { key: 'imageUrl', label: 'Department Cover Image', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Department Images (Multiple URLs)',
+                  label: 'Additional Department Images',
                   type: 'multiImage',
-                  helperText: 'Add extra image URLs, preview them, reorder, or remove anytime.',
+                  helperText: 'Drag and drop extra images, reorder them, or remove anytime.',
                 },
                 {
                   key: 'videos',
@@ -917,6 +921,7 @@ export function AdminPage() {
               title="Articles Management"
               entitySingular="Article"
               collectionName="articles"
+              uploadFolder="images/articles"
               items={articles as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -963,12 +968,12 @@ export function AdminPage() {
                 { key: 'summaryBn', label: 'Short Summary (বাংলা)', type: 'textarea', rows: 3, required: true, maxLength: 600 },
                 { key: 'contentEn', label: 'Full Content (English)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
                 { key: 'contentBn', label: 'Full Content (বাংলা)', type: 'textarea', rows: 8, required: true, maxLength: 12000 },
-                { key: 'imageUrl', label: 'Cover Image URL', type: 'image' },
+                { key: 'imageUrl', label: 'Cover Image', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Article Images (Multiple URLs)',
+                  label: 'Additional Article Images',
                   type: 'multiImage',
-                  helperText: 'Add multiple image URLs, preview each one, reorder, or add optional captions.',
+                  helperText: 'Drag and drop multiple images, reorder them, or add optional captions.',
                 },
                 {
                   key: 'videos',
@@ -988,6 +993,7 @@ export function AdminPage() {
               title="Events Management"
               entitySingular="Event"
               collectionName="events"
+              uploadFolder="images/events"
               items={events as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1028,12 +1034,12 @@ export function AdminPage() {
                 { key: 'venue', label: 'Venue', type: 'text', maxLength: 160 },
                 { key: 'descriptionEn', label: 'Description (English)', type: 'textarea', required: true, maxLength: 2000 },
                 { key: 'descriptionBn', label: 'Description (বাংলা)', type: 'textarea', required: true, maxLength: 2000 },
-                { key: 'imageUrl', label: 'Cover Image URL', type: 'image' },
+                { key: 'imageUrl', label: 'Cover Image', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Event Images (Multiple URLs)',
+                  label: 'Additional Event Images',
                   type: 'multiImage',
-                  helperText: 'Add multiple event photo URLs, preview them, reorder, or add optional captions.',
+                  helperText: 'Drag and drop multiple event photos, reorder them, or add optional captions.',
                 },
                 {
                   key: 'videos',
@@ -1074,6 +1080,7 @@ export function AdminPage() {
               title="Single Gallery Items (Legacy)"
               entitySingular="Gallery Item"
               collectionName="gallery"
+              uploadFolder="images/gallery"
               items={gallery as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1084,7 +1091,7 @@ export function AdminPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#F3EAD7] text-[#3D1425] border border-[#7B1E13]/30 hover:bg-[#E7D8BA] rounded-md cursor-pointer"
                 >
                   <Images className="w-3.5 h-3.5" />
-                  Switch to Photo Albums (Multi-Image URLs)
+                  Switch to Photo Albums (Multi-Photo Upload)
                 </button>
               }
               defaults={{
@@ -1115,7 +1122,7 @@ export function AdminPage() {
                   ],
                 },
                 { key: 'mediaType', label: 'Media Type', type: 'select', options: ['image', 'video'] },
-                { key: 'mediaUrl', label: 'Gallery Image or Video URL', type: 'image', required: true },
+                { key: 'mediaUrl', label: 'Gallery Image', type: 'image', required: true },
                 { key: 'captionEn', label: 'Caption (English)', type: 'textarea', maxLength: 600 },
                 { key: 'captionBn', label: 'Caption (বাংলা)', type: 'textarea', maxLength: 600 },
                 { key: 'isSample', label: 'Mark as Demo Image', type: 'checkbox' },
@@ -1130,6 +1137,7 @@ export function AdminPage() {
               title="Notice Board Management"
               entitySingular="Notice"
               collectionName="notices"
+              uploadFolder="images/notices"
               items={notices as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1161,9 +1169,9 @@ export function AdminPage() {
                 { key: 'bodyBn', label: 'Details (বাংলা)', type: 'textarea', required: true, maxLength: 3000 },
                 {
                   key: 'attachmentUrl',
-                  label: 'Notice Attachment URL (Image or PDF, optional)',
+                  label: 'Notice Attachment (Image Upload or PDF Link, optional)',
                   type: 'file',
-                  helperText: 'Enter a direct link to a PDF document or image (https://... or /assets/...).',
+                  helperText: 'Drag and drop a notice image, or optionally link an external PDF document below.',
                 },
                 { key: 'attachmentLabel', label: 'Attachment Label (optional)', type: 'text', maxLength: 120 },
                 {
@@ -1185,6 +1193,7 @@ export function AdminPage() {
               title="Official Things Management"
               entitySingular="Official Item"
               collectionName="officialThings"
+              uploadFolder="images/official-things"
               items={officialThings as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1228,12 +1237,12 @@ export function AdminPage() {
                 { key: 'descriptionBn', label: 'Short Description (বাংলা)', type: 'textarea', rows: 3, required: true, maxLength: 1200 },
                 { key: 'lyricsOrContentEn', label: 'Lyrics / Full Text (English, optional)', type: 'textarea', rows: 8, maxLength: 15000 },
                 { key: 'lyricsOrContentBn', label: 'Lyrics / Full Text (বাংলা, ঐচ্ছিক)', type: 'textarea', rows: 8, maxLength: 15000 },
-                { key: 'imageUrl', label: 'Cover Image URL (optional)', type: 'image' },
+                { key: 'imageUrl', label: 'Cover Image (optional)', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Images (Multiple URLs, optional)',
+                  label: 'Additional Images (optional)',
                   type: 'multiImage',
-                  helperText: 'Optional extra artwork or publication page image URLs.',
+                  helperText: 'Drag and drop optional artwork or publication page images.',
                 },
                 {
                   key: 'audioUrl',
@@ -1267,6 +1276,7 @@ export function AdminPage() {
               title="Videos Management"
               entitySingular="Video"
               collectionName="videos"
+              uploadFolder="images/videos"
               items={videos as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1312,7 +1322,7 @@ export function AdminPage() {
                 },
                 {
                   key: 'thumbnailUrl',
-                  label: 'Thumbnail Image URL (optional for YouTube)',
+                  label: 'Custom Thumbnail Image (optional for YouTube)',
                   type: 'image',
                   helperText: 'Leave blank for YouTube links to automatically use the video thumbnail.',
                 },
@@ -1357,6 +1367,7 @@ export function AdminPage() {
               title="Team & Advisors Management"
               entitySingular="Team Member"
               collectionName="team"
+              uploadFolder="images/team"
               items={team as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1391,12 +1402,12 @@ export function AdminPage() {
                 { key: 'department', label: 'Department', type: 'text', maxLength: 100 },
                 { key: 'bioEn', label: 'Short Bio (English)', type: 'textarea', maxLength: 800 },
                 { key: 'bioBn', label: 'Short Bio (বাংলা)', type: 'textarea', maxLength: 800 },
-                { key: 'photoUrl', label: 'Primary Profile Photo URL', type: 'image' },
+                { key: 'photoUrl', label: 'Primary Profile Photo', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Photos (Multiple URLs, optional)',
+                  label: 'Additional Photos (optional)',
                   type: 'multiImage',
-                  helperText: 'Optional extra photos or stage moments for this member profile.',
+                  helperText: 'Drag and drop optional extra photos or stage moments for this member profile.',
                 },
                 {
                   key: 'videos',
@@ -1418,6 +1429,7 @@ export function AdminPage() {
               title="Achievements Management"
               entitySingular="Achievement"
               collectionName="achievements"
+              uploadFolder="images/achievements"
               items={achievements as unknown as ({ id: string } & Record<string, unknown>)[]}
               onRefresh={refreshAdminData}
               onFeedback={showFeedback}
@@ -1450,12 +1462,12 @@ export function AdminPage() {
                 { key: 'descriptionBn', label: 'Short Description (বাংলা)', type: 'textarea', required: true, maxLength: 1500 },
                 { key: 'fullDetailsEn', label: 'Full Details (English, shown in popup)', type: 'textarea', rows: 5, maxLength: 6000 },
                 { key: 'fullDetailsBn', label: 'Full Details (বাংলা, পপআপে দেখাবে)', type: 'textarea', rows: 5, maxLength: 6000 },
-                { key: 'imageUrl', label: 'Primary Certificate / Photo URL', type: 'image' },
+                { key: 'imageUrl', label: 'Primary Certificate / Photo', type: 'image' },
                 {
                   key: 'images',
-                  label: 'Additional Photos / Certificates (Multiple URLs)',
+                  label: 'Additional Photos / Certificates',
                   type: 'multiImage',
-                  helperText: 'Add extra award photos or certificate URLs.',
+                  helperText: 'Drag and drop extra award photos or certificates.',
                 },
                 {
                   key: 'videos',

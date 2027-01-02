@@ -78,8 +78,23 @@ export function sanitizeSiteContentPayload(
             .slice(0, 20)
             .map((item) => {
               const entry: MediaImageItem = { url: item.url.trim() };
+              if (typeof item.pathname === 'string' && item.pathname.trim()) {
+                entry.pathname = item.pathname.trim().slice(0, 300);
+              }
+              if (typeof item.title === 'string' && item.title.trim()) {
+                entry.title = item.title.trim().slice(0, 120);
+              }
+              if (typeof item.alt === 'string' && item.alt.trim()) {
+                entry.alt = item.alt.trim().slice(0, 180);
+              }
               if (typeof item.caption === 'string' && item.caption.trim()) {
                 entry.caption = item.caption.trim().slice(0, 200);
+              }
+              if (typeof item.size === 'number' && Number.isFinite(item.size) && item.size > 0) {
+                entry.size = Math.round(item.size);
+              }
+              if (typeof item.contentType === 'string' && item.contentType.trim()) {
+                entry.contentType = item.contentType.trim().slice(0, 60);
               }
               return entry;
             })

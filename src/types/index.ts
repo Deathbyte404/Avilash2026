@@ -98,8 +98,13 @@ export interface ClubMember {
 
 export interface MediaImageItem {
   url: string;
+  pathname?: string;
   storagePath?: string;
+  title?: string;
+  alt?: string;
   caption?: string;
+  size?: number;
+  contentType?: string;
 }
 
 export interface MediaVideoItem {
@@ -132,6 +137,7 @@ export interface CulturalEvent {
   descriptionEn: string;
   descriptionBn: string;
   imageUrl: string;
+  imagePathname?: string;
   images?: MediaImageItem[];
   videos?: MediaVideoItem[];
   isSample: boolean;
@@ -161,6 +167,7 @@ export interface ArticleItem {
   contentEn: string;
   contentBn: string;
   imageUrl: string;
+  imagePathname?: string;
   images?: MediaImageItem[];
   videos?: MediaVideoItem[];
   isSample: boolean;
@@ -184,6 +191,7 @@ export interface GalleryItem {
   category: GalleryCategory;
   mediaType: 'image' | 'video';
   mediaUrl: string;
+  mediaPathname?: string;
   captionEn: string;
   captionBn: string;
   isSample: boolean;
@@ -195,9 +203,14 @@ export interface GalleryItem {
 export interface GalleryAlbumPhoto {
   id: string;
   url: string;
+  pathname?: string;
   storagePath?: string;
+  title?: string;
+  alt?: string;
   captionEn: string;
   captionBn: string;
+  size?: number;
+  contentType?: string;
   orderIndex: number;
 }
 
@@ -209,6 +222,7 @@ export interface GalleryAlbum {
   descriptionBn: string;
   category: GalleryCategory;
   coverImageUrl: string;
+  coverImagePathname?: string;
   photos: GalleryAlbumPhoto[];
   videos?: MediaVideoItem[];
   isSample: boolean;
@@ -250,6 +264,7 @@ export interface TeamProfile {
   bioEn: string;
   bioBn: string;
   photoUrl: string;
+  photoPathname?: string;
   images?: MediaImageItem[];
   videos?: MediaVideoItem[];
   orderIndex: number;
@@ -278,6 +293,7 @@ export interface AchievementItem {
   fullDetailsEn?: string;
   fullDetailsBn?: string;
   imageUrl: string;
+  imagePathname?: string;
   images?: MediaImageItem[];
   videos?: MediaVideoItem[];
   isSample: boolean;
@@ -306,6 +322,7 @@ export interface OfficialThingItem {
   lyricsOrContentEn?: string;
   lyricsOrContentBn?: string;
   imageUrl: string;
+  imagePathname?: string;
   images?: MediaImageItem[];
   audioUrl?: string;
   videoUrl?: string;
@@ -334,6 +351,7 @@ export interface VideoItem {
   descriptionBn: string;
   videoUrl: string;
   thumbnailUrl: string;
+  thumbnailPathname?: string;
   dateLabel?: string;
   orderIndex: number;
   featured?: boolean;
@@ -353,6 +371,7 @@ export interface SiteContent {
   heroDescriptionEn: string;
   heroDescriptionBn: string;
   heroImageUrl: string;
+  heroImagePathname?: string;
   heroImages?: MediaImageItem[];
   heroSlideshowEnabled?: boolean;
   heroSlideDurationSec?: number;
@@ -375,6 +394,7 @@ export interface SiteContent {
   aboutPreviewHeadingEn?: string;
   aboutPreviewHeadingBn?: string;
   aboutPreviewImageUrl?: string;
+  aboutPreviewImagePathname?: string;
   aboutPreviewImages?: MediaImageItem[];
   // Home Sections Headings & Toggles
   activitiesKickerEn?: string;
@@ -418,6 +438,7 @@ export interface SiteContent {
   storyExtraEn?: string;
   storyExtraBn?: string;
   aboutImageUrl?: string;
+  aboutImagePathname?: string;
   aboutImages?: MediaImageItem[];
   aboutVideos?: MediaVideoItem[];
   visionHeadingEn?: string;
@@ -498,6 +519,7 @@ export interface Department {
   skillsEn: string[];
   skillsBn: string[];
   imageUrl: string;
+  imagePathname?: string;
   images?: MediaImageItem[];
   videos?: MediaVideoItem[];
   orderIndex?: number;

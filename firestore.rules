@@ -166,6 +166,7 @@ service cloud.firestore {
         && isOptListField(data, 'skillsEn', 30)
         && isOptListField(data, 'skillsBn', 30)
         && isOptStrField(data, 'imageUrl', 2000)
+        && isOptStrField(data, 'imagePathname', 300)
         && isOptListField(data, 'images', 30)
         && isOptListField(data, 'videos', 15)
         && data.orderIndex is number
@@ -185,6 +186,7 @@ service cloud.firestore {
         && isOptStrField(data, 'descriptionEn', 4000)
         && isOptStrField(data, 'descriptionBn', 4000)
         && isOptStrField(data, 'imageUrl', 2000)
+        && isOptStrField(data, 'imagePathname', 300)
         && isOptListField(data, 'images', 30)
         && isOptListField(data, 'videos', 15)
         && isOptBoolField(data, 'isSample')
@@ -204,6 +206,7 @@ service cloud.firestore {
         && isOptStrField(data, 'contentEn', 25000)
         && isOptStrField(data, 'contentBn', 25000)
         && isOptStrField(data, 'imageUrl', 2000)
+        && isOptStrField(data, 'imagePathname', 300)
         && isOptListField(data, 'images', 30)
         && isOptListField(data, 'videos', 15)
         && isOptBoolField(data, 'isSample')
@@ -218,6 +221,7 @@ service cloud.firestore {
         && data.category in ['Performances', 'Rehearsals', 'Behind the Scenes', 'Events', 'Team Moments', 'Achievements']
         && data.mediaType in ['image', 'video']
         && isStr(data.mediaUrl, 4, 2000)
+        && isOptStrField(data, 'mediaPathname', 300)
         && isOptStrField(data, 'captionEn', 1200)
         && isOptStrField(data, 'captionBn', 1200)
         && isOptBoolField(data, 'isSample')
@@ -233,6 +237,7 @@ service cloud.firestore {
         && isOptStrField(data, 'descriptionBn', 2000)
         && data.category in ['Performances', 'Rehearsals', 'Behind the Scenes', 'Events', 'Team Moments', 'Achievements']
         && isOptStrField(data, 'coverImageUrl', 2000)
+        && isOptStrField(data, 'coverImagePathname', 300)
         && isOptListField(data, 'photos', 60)
         && isOptListField(data, 'videos', 15)
         && isOptBoolField(data, 'isSample')
@@ -268,6 +273,7 @@ service cloud.firestore {
         && isOptStrField(data, 'bioEn', 2000)
         && isOptStrField(data, 'bioBn', 2000)
         && isOptStrField(data, 'photoUrl', 2000)
+        && isOptStrField(data, 'photoPathname', 300)
         && isOptListField(data, 'images', 30)
         && isOptListField(data, 'videos', 15)
         && data.orderIndex is number
@@ -288,6 +294,7 @@ service cloud.firestore {
         && isOptStrField(data, 'fullDetailsEn', 12000)
         && isOptStrField(data, 'fullDetailsBn', 12000)
         && isOptStrField(data, 'imageUrl', 2000)
+        && isOptStrField(data, 'imagePathname', 300)
         && isOptListField(data, 'images', 30)
         && isOptListField(data, 'videos', 15)
         && isOptBoolField(data, 'isSample')
@@ -309,6 +316,7 @@ service cloud.firestore {
         && isOptStrField(data, 'lyricsOrContentEn', 30000)
         && isOptStrField(data, 'lyricsOrContentBn', 30000)
         && isOptStrField(data, 'imageUrl', 2000)
+        && isOptStrField(data, 'imagePathname', 300)
         && isOptListField(data, 'images', 30)
         && isOptStrField(data, 'audioUrl', 2000)
         && isOptStrField(data, 'videoUrl', 2000)
@@ -331,6 +339,7 @@ service cloud.firestore {
         && isOptStrField(data, 'descriptionBn', 3000)
         && isStr(data.videoUrl, 4, 2000)
         && isOptStrField(data, 'thumbnailUrl', 2000)
+        && isOptStrField(data, 'thumbnailPathname', 300)
         && isOptStrField(data, 'dateLabel', 80)
         && data.orderIndex is number
         && isOptBoolField(data, 'featured')
@@ -381,8 +390,11 @@ service cloud.firestore {
         && isOptStrField(data, 'heroDescriptionEn', 2000)
         && isOptStrField(data, 'heroDescriptionBn', 2000)
         && isOptStrField(data, 'heroImageUrl', 2000)
+        && isOptStrField(data, 'heroImagePathname', 300)
         && isOptStrField(data, 'aboutPreviewImageUrl', 2000)
+        && isOptStrField(data, 'aboutPreviewImagePathname', 300)
         && isOptStrField(data, 'aboutImageUrl', 2000)
+        && isOptStrField(data, 'aboutImagePathname', 300)
         && isOptListField(data, 'heroImages', 20)
         && isOptBoolField(data, 'heroSlideshowEnabled')
         && (!('heroSlideDurationSec' in data) || (data.heroSlideDurationSec is number && data.heroSlideDurationSec >= 1 && data.heroSlideDurationSec <= 30))
@@ -587,7 +599,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'slug', 'nameEn', 'nameBn', 'shortDescEn', 'shortDescBn', 'fullDescEn', 'fullDescBn',
-          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'images', 'videos', 'orderIndex',
+          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'imagePathname', 'images', 'videos', 'orderIndex',
           'published', 'isSample', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
@@ -597,7 +609,7 @@ service cloud.firestore {
         && isValidDepartment(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'slug', 'nameEn', 'nameBn', 'shortDescEn', 'shortDescBn', 'fullDescEn', 'fullDescBn',
-          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'images', 'videos', 'orderIndex',
+          'activitiesEn', 'activitiesBn', 'skillsEn', 'skillsBn', 'imageUrl', 'imagePathname', 'images', 'videos', 'orderIndex',
           'published', 'isSample', 'updatedAt'
         ])
         && createdAtUnchanged()
@@ -617,7 +629,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'status', 'dateLabel', 'venue',
-          'descriptionEn', 'descriptionBn', 'imageUrl', 'images', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
+          'descriptionEn', 'descriptionBn', 'imageUrl', 'imagePathname', 'images', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -626,7 +638,7 @@ service cloud.firestore {
         && isValidEvent(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'status', 'dateLabel', 'venue',
-          'descriptionEn', 'descriptionBn', 'imageUrl', 'images', 'videos', 'isSample', 'published', 'updatedAt'
+          'descriptionEn', 'descriptionBn', 'imageUrl', 'imagePathname', 'images', 'videos', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
@@ -646,7 +658,7 @@ service cloud.firestore {
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
           'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
-          'imageUrl', 'images', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
+          'imageUrl', 'imagePathname', 'images', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -656,7 +668,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'author', 'dateLabel',
           'summaryEn', 'summaryBn', 'contentEn', 'contentBn',
-          'imageUrl', 'images', 'videos', 'isSample', 'published', 'updatedAt'
+          'imageUrl', 'imagePathname', 'images', 'videos', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
@@ -674,7 +686,7 @@ service cloud.firestore {
           'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().keys().hasOnly([
-          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl',
+          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl', 'mediaPathname',
           'captionEn', 'captionBn', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
@@ -683,7 +695,7 @@ service cloud.firestore {
         && isAdmin()
         && isValidGalleryItem(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl',
+          'titleEn', 'titleBn', 'category', 'mediaType', 'mediaUrl', 'mediaPathname',
           'captionEn', 'captionBn', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
@@ -703,7 +715,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'descriptionEn', 'descriptionBn',
-          'category', 'coverImageUrl', 'photos', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
+          'category', 'coverImageUrl', 'coverImagePathname', 'photos', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -712,7 +724,7 @@ service cloud.firestore {
         && isValidGalleryAlbum(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'descriptionEn', 'descriptionBn',
-          'category', 'coverImageUrl', 'photos', 'videos', 'isSample', 'published', 'updatedAt'
+          'category', 'coverImageUrl', 'coverImagePathname', 'photos', 'videos', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
@@ -759,7 +771,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
-          'bioEn', 'bioBn', 'photoUrl', 'images', 'videos', 'orderIndex', 'featured', 'isPlaceholder', 'published', 'createdAt', 'updatedAt'
+          'bioEn', 'bioBn', 'photoUrl', 'photoPathname', 'images', 'videos', 'orderIndex', 'featured', 'isPlaceholder', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -768,7 +780,7 @@ service cloud.firestore {
         && isValidTeamProfile(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'nameEn', 'nameBn', 'roleEn', 'roleBn', 'group', 'department',
-          'bioEn', 'bioBn', 'photoUrl', 'images', 'videos', 'orderIndex', 'featured', 'isPlaceholder', 'published', 'updatedAt'
+          'bioEn', 'bioBn', 'photoUrl', 'photoPathname', 'images', 'videos', 'orderIndex', 'featured', 'isPlaceholder', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
@@ -787,7 +799,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
-          'fullDetailsEn', 'fullDetailsBn', 'imageUrl', 'images', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
+          'fullDetailsEn', 'fullDetailsBn', 'imageUrl', 'imagePathname', 'images', 'videos', 'isSample', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -796,7 +808,7 @@ service cloud.firestore {
         && isValidAchievement(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
-          'fullDetailsEn', 'fullDetailsBn', 'imageUrl', 'images', 'videos', 'isSample', 'published', 'updatedAt'
+          'fullDetailsEn', 'fullDetailsBn', 'imageUrl', 'imagePathname', 'images', 'videos', 'isSample', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
@@ -815,7 +827,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
-          'lyricsOrContentEn', 'lyricsOrContentBn', 'imageUrl', 'images', 'audioUrl', 'videoUrl', 'videos',
+          'lyricsOrContentEn', 'lyricsOrContentBn', 'imageUrl', 'imagePathname', 'images', 'audioUrl', 'videoUrl', 'videos',
           'orderIndex', 'featured', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
@@ -825,7 +837,7 @@ service cloud.firestore {
         && isValidOfficialThing(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'dateLabel', 'descriptionEn', 'descriptionBn',
-          'lyricsOrContentEn', 'lyricsOrContentBn', 'imageUrl', 'images', 'audioUrl', 'videoUrl', 'videos',
+          'lyricsOrContentEn', 'lyricsOrContentBn', 'imageUrl', 'imagePathname', 'images', 'audioUrl', 'videoUrl', 'videos',
           'orderIndex', 'featured', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
@@ -845,7 +857,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'titleEn', 'titleBn', 'category', 'descriptionEn', 'descriptionBn',
-          'videoUrl', 'thumbnailUrl', 'dateLabel', 'orderIndex', 'featured', 'published', 'createdAt', 'updatedAt'
+          'videoUrl', 'thumbnailUrl', 'thumbnailPathname', 'dateLabel', 'orderIndex', 'featured', 'published', 'createdAt', 'updatedAt'
         ])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -854,7 +866,7 @@ service cloud.firestore {
         && isValidVideo(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleBn', 'category', 'descriptionEn', 'descriptionBn',
-          'videoUrl', 'thumbnailUrl', 'dateLabel', 'orderIndex', 'featured', 'published', 'updatedAt'
+          'videoUrl', 'thumbnailUrl', 'thumbnailPathname', 'dateLabel', 'orderIndex', 'featured', 'published', 'updatedAt'
         ])
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;

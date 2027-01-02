@@ -1,11 +1,17 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Save, Search, Send, Trash2 } from 'lucide-react';
+import { safelyDeleteUnusedBlobs } from '../../lib/blobClient';
 import {
   deleteAdminDoc,
   deleteDemoRecordsBatch,
   togglePublishedAdmin,
   upsertAdminDoc,
 } from '../../lib/firestoreService';
+import {
+  isVercelBlobUrl,
+  mapCollectionToBlobFolder,
+  type BlobUploadFolder,
+} from '../../utils/blobUpload';
 import { classifyDemoRecord, isDeletableDemoSection } from '../../utils/demoContent';
 import {
   buildMediaImageListPayload,
@@ -25,10 +31,18 @@ import { formatErrorForUser, formatLinesList, parseLinesList } from '../../utils
 import { SafeImage } from '../HeritageOrnament';
 import { MediaVideoSection } from '../MediaVideoSection';
 import { AppModal } from '../ui/AppModal';
-import { ImageUrlField } from './ImageUrlField';
-import { MultiImageUrlField } from './MultiImageUrlField';
+import { ImageUploadField } from './ImageUploadField';
+import { MultiImageUploadField } from './MultiImageUploadField';
 import { MultiVideoUrlField } from './MultiVideoUrlField';
 import type { MediaVideoItem } from '../../types';
+
+const IMAGE_PATHNAME_FIELD_MAP: Record<string, string> = {
+  imageUrl: 'imagePathname',
+  photoUrl: 'photoPathname',
+  mediaUrl: 'mediaPathname',
+  thumbnailUrl: 'thumbnailPathname',
+  coverImageUrl: 'coverImagePathname',
+};
 
 export interface CrudField {
   key: string;
@@ -55,6 +69,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   title,
   entitySingular = 'Entry',
   collectionName,
+  uploadFolder,
   items,
   fields,
   defaults,
@@ -65,6 +80,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   title: string;
   entitySingular?: string;
   collectionName: string;
+  uploadFolder?: BlobUploadFolder;
   items: T[];
   fields: CrudField[];
   defaults: Record<string, unknown>;
@@ -72,6 +88,7 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   onRefresh: () => Promise<void>;
   onFeedback: (msg: string, isError?: boolean) => void;
 }) {
+  const resolvedFolder = uploadFolder || mapCollectionToBlobFolder(collectionName);
   const formId = useId();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
@@ -170,6 +187,10 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
           next[f.key] = item[f.key];
         }
       }
+      const pathKey = IMAGE_PATHNAME_FIELD_MAP[f.key];
+      if (pathKey && typeof item[pathKey] === 'string') {
+        next[pathKey] = item[pathKey];
+      }
     });
     setFormState(next);
     setFormError(null);
@@ -231,6 +252,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {};
+      const nextBlobUrls = new Set<string>();
+      const prevBlobs: Array<{ url: string; pathname?: string }> = [];
+
       fields.forEach((f) => {
         if (f.type === 'checkbox') {
           payload[f.key] = Boolean(working[f.key]);
@@ -240,15 +264,48 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
           payload[f.key] = parseLinesList(working[f.key]);
         } else if (f.type === 'multiImage') {
           const list = normalizeImageUrlEntries(working[f.key]);
-          payload[f.key] = buildMediaImageListPayload(list, 30);
+          const built = buildMediaImageListPayload(list, 30);
+          payload[f.key] = built;
+          built.forEach((img) => nextBlobUrls.add(img.url));
+          if (editingItem && Array.isArray(editingItem[f.key])) {
+            (editingItem[f.key] as Array<{ url?: string; pathname?: string }>).forEach((old) => {
+              if (old?.url && isVercelBlobUrl(old.url)) {
+                prevBlobs.push({ url: old.url, pathname: old.pathname });
+              }
+            });
+          }
         } else if (f.type === 'multiVideo') {
           payload[f.key] = buildMediaVideoListPayload(working[f.key], DEFAULT_MAX_MULTI_VIDEOS);
         } else {
-          payload[f.key] = String(working[f.key] ?? '').trim();
+          const strVal = String(working[f.key] ?? '').trim();
+          payload[f.key] = strVal;
+          const pathKey = IMAGE_PATHNAME_FIELD_MAP[f.key];
+          if (pathKey && (f.type === 'image' || f.type === 'file')) {
+            if (isVercelBlobUrl(strVal)) {
+              nextBlobUrls.add(strVal);
+              const pVal = String(working[pathKey] ?? '').trim();
+              if (pVal) payload[pathKey] = pVal;
+            } else if (editingItem && typeof editingItem[pathKey] === 'string' && editingItem[pathKey]) {
+              payload[pathKey] = '';
+            }
+            if (editingItem && typeof editingItem[f.key] === 'string') {
+              const oldUrl = (editingItem[f.key] as string).trim();
+              if (isVercelBlobUrl(oldUrl)) {
+                prevBlobs.push({
+                  url: oldUrl,
+                  pathname: typeof editingItem[pathKey] === 'string' ? (editingItem[pathKey] as string) : undefined,
+                });
+              }
+            }
+          }
         }
       });
 
       await upsertAdminDoc(collectionName, editingId, payload);
+      const removedBlobs = prevBlobs.filter((b) => !nextBlobUrls.has(b.url));
+      if (removedBlobs.length > 0) {
+        void safelyDeleteUnusedBlobs(removedBlobs);
+      }
       await onRefresh();
       setModalOpen(false);
       setFormError(null);
@@ -289,8 +346,27 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
   const handleDelete = async (item: T) => {
     const label = String(item.titleEn || item.nameEn || item.id);
     if (!window.confirm(`Delete "${label}" permanently from the database?`)) return;
+    const candidateBlobs: Array<{ url: string; pathname?: string }> = [];
+    fields.forEach((f) => {
+      if (f.type === 'image' || f.type === 'file') {
+        const u = typeof item[f.key] === 'string' ? (item[f.key] as string).trim() : '';
+        const pathKey = IMAGE_PATHNAME_FIELD_MAP[f.key];
+        const p = pathKey && typeof item[pathKey] === 'string' ? (item[pathKey] as string).trim() : undefined;
+        if (isVercelBlobUrl(u)) candidateBlobs.push({ url: u, pathname: p });
+      } else if (f.type === 'multiImage' && Array.isArray(item[f.key])) {
+        (item[f.key] as Array<{ url?: string; pathname?: string }>).forEach((img) => {
+          if (img?.url && isVercelBlobUrl(img.url)) {
+            candidateBlobs.push({ url: img.url, pathname: img.pathname });
+          }
+        });
+      }
+    });
+
     try {
       await deleteAdminDoc(collectionName, item.id);
+      if (candidateBlobs.length > 0) {
+        void safelyDeleteUnusedBlobs(candidateBlobs);
+      }
       await onRefresh();
       if (editingId === item.id) {
         setModalOpen(false);
@@ -618,21 +694,32 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                       <span>{f.label}</span>
                     </label>
                   ) : f.type === 'image' ? (
-                    <ImageUrlField
+                    <ImageUploadField
                       label={f.label}
+                      folder={resolvedFolder}
                       value={String(formState[f.key] ?? '')}
+                      pathname={
+                        IMAGE_PATHNAME_FIELD_MAP[f.key]
+                          ? String(formState[IMAGE_PATHNAME_FIELD_MAP[f.key]] ?? '')
+                          : undefined
+                      }
                       required={f.required}
                       helperText={f.helperText}
-                      onChange={(url) =>
-                        setFormState((prev) => ({ ...prev, [f.key]: url }))
-                      }
+                      onChange={(url, meta) => {
+                        const pathKey = IMAGE_PATHNAME_FIELD_MAP[f.key];
+                        setFormState((prev) => ({
+                          ...prev,
+                          [f.key]: url,
+                          ...(pathKey ? { [pathKey]: meta?.pathname || '' } : {}),
+                        }));
+                      }}
                     />
                   ) : f.type === 'file' ? (
-                    <ImageUrlField
+                    <ImageUploadField
                       label={f.label}
+                      folder={resolvedFolder}
                       value={String(formState[f.key] ?? '')}
                       allowPdf
-                      showPresets={false}
                       required={f.required}
                       helperText={f.helperText}
                       onChange={(url) =>
@@ -640,8 +727,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
                       }
                     />
                   ) : f.type === 'multiImage' ? (
-                    <MultiImageUrlField
+                    <MultiImageUploadField
                       label={f.label}
+                      folder={resolvedFolder}
                       value={normalizeImageUrlEntries(formState[f.key])}
                       helperText={f.helperText}
                       onChange={(nextList: ImageUrlEntry[]) =>
