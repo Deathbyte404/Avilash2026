@@ -54,18 +54,22 @@ export function AdminHomeAboutTab({
       return;
     }
 
-    const singleChecks: Array<[string, string | undefined]> = [
-      ['Hero Background Image', draft.heroImageUrl],
-      ['About Preview Image', draft.aboutPreviewImageUrl],
-      ['About Page Story Image', draft.aboutImageUrl],
+    const singleChecks: Array<[string, string | undefined, string | undefined]> = [
+      ['Hero Background Image', draft.heroImageUrl, siteContent.heroImageUrl],
+      ['About Preview Image', draft.aboutPreviewImageUrl, siteContent.aboutPreviewImageUrl],
+      ['About Page Story Image', draft.aboutImageUrl, siteContent.aboutImageUrl],
     ];
-    for (const [label, url] of singleChecks) {
-      const check = validateImageUrlValue(url || '');
+    for (const [label, url, origUrl] of singleChecks) {
+      const check = validateImageUrlValue(url || '', { allowLegacyUnchanged: origUrl });
       if (!check.valid) {
         onFeedback(`${label}: ${check.error}`, true);
         return;
       }
     }
+
+    const legacyHeroUrls = new Set((siteContent.heroImages || []).map((i) => (i?.url || '').trim()).filter(Boolean));
+    const legacyAboutPrevUrls = new Set((siteContent.aboutPreviewImages || []).map((i) => (i?.url || '').trim()).filter(Boolean));
+    const legacyAboutUrls = new Set((siteContent.aboutImages || []).map((i) => (i?.url || '').trim()).filter(Boolean));
 
     const heroEntries = normalizeImageUrlEntries(draft.heroImages);
     const aboutPreviewEntries = normalizeImageUrlEntries(draft.aboutPreviewImages);
@@ -74,9 +78,9 @@ export function AdminHomeAboutTab({
     const aboutVideoEntries = normalizeVideoEntries(draft.aboutVideos);
 
     const multiErr =
-      findInvalidImageUrlError(heroEntries, 'Additional Hero Images') ||
-      findInvalidImageUrlError(aboutPreviewEntries, 'About Preview Gallery') ||
-      findInvalidImageUrlError(aboutEntries, 'About Page Gallery') ||
+      findInvalidImageUrlError(heroEntries, 'Additional Hero Images', legacyHeroUrls) ||
+      findInvalidImageUrlError(aboutPreviewEntries, 'About Preview Gallery', legacyAboutPrevUrls) ||
+      findInvalidImageUrlError(aboutEntries, 'About Page Gallery', legacyAboutUrls) ||
       findInvalidVideoUrlError(homeVideoEntries, 'Homepage Section Videos') ||
       findInvalidVideoUrlError(aboutVideoEntries, 'About Page Videos');
     if (multiErr) {

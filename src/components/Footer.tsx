@@ -12,6 +12,7 @@ export function Footer() {
     { route: '/about', en: 'About', bn: 'পরিচিতি' },
     { route: '/team', en: 'Team', bn: 'দল' },
     { route: '/departments', en: 'Departments', bn: 'বিভাগসমূহ' },
+    { route: '/simulator', en: 'Simulator', bn: 'সিমুলেটর' },
     { route: '/gallery', en: 'Gallery', bn: 'গ্যালারি' },
     { route: '/videos', en: 'Videos', bn: 'ভিডিও' },
     { route: '/notices', en: 'Notices', bn: 'নোটিশ' },

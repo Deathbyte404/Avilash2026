@@ -158,13 +158,19 @@ export function AdminGalleryAlbumsTab({
       return;
     }
 
-    const photoUrlErr = findInvalidImageUrlError(draft.photos, 'Album Photos');
+    const existingAlbum = editingId ? albums.find((a) => a.id === editingId) : undefined;
+    const legacyPhotoUrls = new Set(
+      (existingAlbum?.photos || []).map((p) => (p?.url || '').trim()).filter(Boolean)
+    );
+    const photoUrlErr = findInvalidImageUrlError(draft.photos, 'Album Photos', legacyPhotoUrls);
     if (photoUrlErr) {
       setFormError(photoUrlErr);
       return;
     }
 
-    const coverCheck = validateImageUrlValue(draft.coverImageUrl);
+    const coverCheck = validateImageUrlValue(draft.coverImageUrl, {
+      allowLegacyUnchanged: existingAlbum?.coverImageUrl,
+    });
     if (!coverCheck.valid) {
       setFormError(`Album Cover Image: ${coverCheck.error}`);
       return;

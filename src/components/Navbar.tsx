@@ -9,6 +9,7 @@ const NAV_ITEMS: { route: PageRoute; labelEn: string; labelBn: string }[] = [
   { route: '/about', labelEn: 'About', labelBn: 'পরিচিতি' },
   { route: '/team', labelEn: 'Team', labelBn: 'দল' },
   { route: '/departments', labelEn: 'Departments', labelBn: 'বিভাগসমূহ' },
+  { route: '/simulator', labelEn: 'Simulator', labelBn: 'সিমুলেটর' },
   { route: '/gallery', labelEn: 'Gallery', labelBn: 'গ্যালারি' },
   { route: '/notices', labelEn: 'Notices', labelBn: 'নোটিশ' },
   { route: '/official-things', labelEn: 'Official Things', labelBn: 'অফিসিয়াল' },

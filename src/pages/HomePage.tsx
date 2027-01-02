@@ -346,6 +346,14 @@ export function HomePage() {
                 <Images className="w-4 h-4 text-[#E7CD91] shrink-0" />
                 {lang === 'bn' ? 'গ্যালারি' : 'Gallery'}
               </button>
+              <button
+                type="button"
+                onClick={() => navigate('/simulator')}
+                className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm font-medium bg-[#3D1425]/70 text-[#F8F3E9] border border-[#C6A15B]/60 hover:bg-[#641E32] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Music className="w-4 h-4 text-[#E7CD91] shrink-0" />
+                {lang === 'bn' ? 'সিমুলেটর' : 'Simulator'}
+              </button>
             </div>
           </motion.div>
         </div>

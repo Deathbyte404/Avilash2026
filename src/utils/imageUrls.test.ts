@@ -12,6 +12,7 @@ import {
   buildMediaImageListPayload,
   buildGalleryAlbumPhotosPayload,
   mergeDisplayImages,
+  inspectImageUrlStability,
 } from './imageUrls';
 
 test('normalizeImageUrlEntries converts legacy string and object arrays safely', () => {
@@ -118,4 +119,68 @@ test('mergeDisplayImages preserves legacy single image and deduplicates exact UR
   assert.equal(merged[1].url, 'https://example.com/extra1.jpg');
   assert.equal(merged[1].caption, 'Extra 1');
   assert.equal(merged[2].url, 'https://example.com/extra2.jpg');
+});
+
+test('inspectImageUrlStability blocks temporary, expiring, blob, data, localhost, and viewer page URLs', () => {
+  // Blocked temporary/expiring CDNs
+  const discord = inspectImageUrlStability('https://media.discordapp.net/attachments/1/2/photo.png?ex=abc&is=def&hm=ghi');
+  assert.equal(discord.stable, false);
+  assert.equal(discord.isTemporary, true);
+
+  const fb = inspectImageUrlStability('https://scontent.fdac1-1.fna.fbcdn.net/v/t39.30808-6/img.jpg?oe=12345&oh=abcde');
+  assert.equal(fb.stable, false);
+  assert.equal(fb.isTemporary, true);
+
+  assert.equal(inspectImageUrlStability('https://scontent.cdninstagram.com/v/img.jpg').stable, false);
+  assert.equal(inspectImageUrlStability('https://mmg.whatsapp.net/v/img.jpg').stable, false);
+  assert.equal(inspectImageUrlStability('https://tmpfiles.org/1234/a.jpg').stable, false);
+  assert.equal(inspectImageUrlStability('https://litterbox.catbox.moe/abc.png').stable, false);
+
+  // Blocked signed S3/GCS links
+  assert.equal(
+    inspectImageUrlStability('https://bucket.s3.amazonaws.com/pic.jpg?X-Amz-Signature=deadbeef&X-Amz-Expires=3600').stable,
+    false
+  );
+  assert.equal(
+    inspectImageUrlStability('https://storage.googleapis.com/bucket/pic.jpg?X-Goog-Signature=abc').stable,
+    false
+  );
+
+  // Blocked blob / data / localhost
+  assert.equal(inspectImageUrlStability('blob:https://avilash.vercel.app/1234').stable, false);
+  assert.equal(inspectImageUrlStability('data:image/png;base64,iVBORw0KGgo=').stable, false);
+  assert.equal(inspectImageUrlStability('http://localhost:3000/test.jpg').stable, false);
+
+  // Blocked viewer pages instead of direct image URLs
+  assert.equal(inspectImageUrlStability('https://postimg.cc/AbCdEfG').isViewerPage, true);
+  assert.equal(inspectImageUrlStability('https://ibb.co/AbCdEfG').isViewerPage, true);
+  assert.equal(inspectImageUrlStability('https://imgur.com/AbCdEfG').isViewerPage, true);
+  assert.equal(inspectImageUrlStability('https://drive.google.com/file/d/1abc123/view').isViewerPage, true);
+  assert.equal(inspectImageUrlStability('https://github.com/user/repo/blob/main/a.jpg').isViewerPage, true);
+
+  // Allowed permanent hosts & bundled assets
+  assert.equal(inspectImageUrlStability('https://res.cloudinary.com/demo/image/upload/v1/sample.jpg').stable, true);
+  assert.equal(inspectImageUrlStability('https://i.postimg.cc/xyz/photo.jpg').stable, true);
+  assert.equal(inspectImageUrlStability('https://i.ibb.co/xyz/photo.png').stable, true);
+  assert.equal(inspectImageUrlStability('https://raw.githubusercontent.com/org/repo/main/img.jpg').stable, true);
+  assert.equal(inspectImageUrlStability('/src/assets/images/dept_music.jpg').stable, true);
+});
+
+test('validateImageUrlValue blocks new expiring links while allowing unchanged legacy links on text edits', () => {
+  const legacyDiscord = 'https://media.discordapp.net/attachments/1/2/old.png?ex=111&is=222&hm=333';
+  assert.equal(validateImageUrlValue(legacyDiscord).valid, false);
+  assert.equal(validateImageUrlValue(legacyDiscord, { allowLegacyUnchanged: legacyDiscord }).valid, true);
+
+  const legacySet = new Set([legacyDiscord]);
+  assert.equal(
+    findInvalidImageUrlError([{ id: '1', url: legacyDiscord }], 'Gallery', legacySet),
+    null
+  );
+  assert.ok(
+    findInvalidImageUrlError(
+      [{ id: '1', url: 'https://media.discordapp.net/attachments/9/9/new.png?ex=9&is=9&hm=9' }],
+      'Gallery',
+      legacySet
+    )
+  );
 });

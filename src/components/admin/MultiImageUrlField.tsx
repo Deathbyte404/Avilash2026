@@ -3,13 +3,16 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   Image as ImageIcon,
   Plus,
+  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import {
   addImageUrlEntry,
   DEFAULT_MAX_MULTI_IMAGES,
+  inspectImageUrlStability,
   MAX_IMAGE_URL_LENGTH,
   moveImageUrlEntry,
   removeImageUrlEntry,
@@ -26,12 +29,13 @@ interface MultiImageUrlFieldProps {
   showCaptions?: boolean;
   maxImages?: number;
   helperText?: string;
+  legacyUrls?: Set<string>;
 }
 
 function ImagePreviewTile({ url, label }: { url: string; label: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const trimmed = (url || '').trim();
-  const validation = validateImageUrlValue(trimmed);
+  const stability = inspectImageUrlStability(trimmed);
   const hasError = failedUrl === trimmed;
 
   if (!trimmed) {
@@ -43,7 +47,7 @@ function ImagePreviewTile({ url, label }: { url: string; label: string }) {
     );
   }
 
-  if (!validation.valid) {
+  if (!stability.stable && (stability.isBlobOrData || stability.isViewerPage)) {
     return (
       <div className="w-full sm:w-24 h-20 shrink-0 rounded-md border border-[#7B1E13]/45 bg-[#7B1E13]/10 flex flex-col items-center justify-center text-[#7B1E13] px-1 text-center">
         <AlertCircle className="w-4 h-4 mb-0.5" />
@@ -82,6 +86,7 @@ export function MultiImageUrlField({
   showCaptions = true,
   maxImages = DEFAULT_MAX_MULTI_IMAGES,
   helperText,
+  legacyUrls,
 }: MultiImageUrlFieldProps) {
   const items = Array.isArray(value) ? value : [];
   const validCount = items.filter((it) => (it.url || '').trim().length > 0).length;
@@ -120,23 +125,41 @@ export function MultiImageUrlField({
       {items.length === 0 ? (
         <div className="p-4 border border-dashed border-[#7B1E13]/30 bg-[#F8F3E9]/70 rounded-md text-center space-y-2">
           <p className="text-xs text-[#5A4A42]">
-            No image URLs added yet. Click below to add your first image URL.
+            No image URLs added yet. Click below to add your first permanent image URL.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {items.map((item, idx) => {
             const imageLabel = `Image ${idx + 1}`;
-            const validation = validateImageUrlValue(item.url);
+            const trimmed = (item.url || '').trim();
+            const stability = inspectImageUrlStability(trimmed);
+            const allowLegacy = legacyUrls && legacyUrls.has(trimmed) ? trimmed : undefined;
+            const validation = validateImageUrlValue(item.url, { allowLegacyUnchanged: allowLegacy });
             return (
               <div
                 key={item.id || idx}
                 className="p-3.5 bg-[#F8F3E9]/85 border border-[#7B1E13]/25 rounded-md space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-serif-display font-semibold text-[#641E32]">
-                    {imageLabel}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-serif-display font-semibold text-[#641E32]">
+                      {imageLabel}
+                    </span>
+                    {trimmed ? (
+                      stability.stable ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#1F5C3A]">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {stability.provider}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9A3412]">
+                          <ShieldAlert className="w-3 h-3" />
+                          {stability.provider} (Expiring)
+                        </span>
+                      )
+                    ) : null}
+                  </div>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -183,15 +206,21 @@ export function MultiImageUrlField({
                       aria-label={`${imageLabel} URL`}
                       value={item.url}
                       maxLength={MAX_IMAGE_URL_LENGTH}
-                      placeholder="Enter Image URL (https://...)"
+                      placeholder="Enter permanent Image URL (Cloudinary, i.postimg.cc, i.ibb.co)"
                       onChange={(e) => handleUpdate(idx, { url: e.target.value })}
                       className={`w-full px-3 py-2 text-sm bg-white text-[#202020] placeholder:text-[#5A4A42]/70 border rounded-md focus:outline-none focus:border-[#641E32] ${
-                        !validation.valid ? 'border-[#7B1E13]' : 'border-[#7B1E13]/35'
+                        !validation.valid || (!stability.stable && trimmed)
+                          ? 'border-[#9A3412]'
+                          : 'border-[#7B1E13]/35'
                       }`}
                     />
                     {!validation.valid ? (
-                      <p role="alert" className="text-[11px] text-[#7B1E13] font-medium">
+                      <p role="alert" className="text-[11px] text-[#9A3412] font-medium leading-relaxed">
                         {validation.error}
+                      </p>
+                    ) : !stability.stable && trimmed ? (
+                      <p role="alert" className="text-[11px] text-[#9A3412] font-medium leading-relaxed">
+                        Legacy expiring link ({stability.provider}). Replace with a permanent direct URL (Cloudinary, i.postimg.cc, i.ibb.co) so it does not expire.
                       </p>
                     ) : null}
 

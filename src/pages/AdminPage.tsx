@@ -20,6 +20,7 @@ import {
   Mail,
   Music,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -49,7 +50,9 @@ import { AdminContentCrudTab } from '../components/admin/AdminContentCrudTab';
 import { AdminDemoContentTab } from '../components/admin/AdminDemoContentTab';
 import { AdminGalleryAlbumsTab } from '../components/admin/AdminGalleryAlbumsTab';
 import { AdminHomeAboutTab } from '../components/admin/AdminHomeAboutTab';
+import { AdminImageHealthTab } from '../components/admin/AdminImageHealthTab';
 import { AdminMembersTab } from '../components/admin/AdminMembersTab';
+import { AdminSimulatorSongsTab } from '../components/admin/AdminSimulatorSongsTab';
 import { AdminSiteSettingsTab } from '../components/admin/AdminSiteSettingsTab';
 import { collectDemoEntries } from '../utils/demoContent';
 import type {
@@ -66,6 +69,7 @@ import type {
   MembershipApplication,
   NoticeItem,
   OfficialThingItem,
+  SimulatorSong,
   TeamProfile,
   VideoItem,
 } from '../types';
@@ -84,6 +88,8 @@ type AdminTab =
   | 'notices'
   | 'officialThings'
   | 'videos'
+  | 'simulatorSongs'
+  | 'imageHealth'
   | 'team'
   | 'achievements'
   | 'messages'
@@ -127,6 +133,7 @@ export function AdminPage() {
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [officialThings, setOfficialThings] = useState<OfficialThingItem[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [simulatorSongs, setSimulatorSongs] = useState<SimulatorSong[]>([]);
   const [team, setTeam] = useState<TeamProfile[]>([]);
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
@@ -161,6 +168,7 @@ export function AdminPage() {
         listAllAdmin<NoticeItem>('notices'),
         listAllAdmin<OfficialThingItem>('officialThings'),
         listAllAdmin<VideoItem>('videos'),
+        listAllAdmin<SimulatorSong>('simulatorSongs'),
         listAllAdmin<TeamProfile>('team'),
         listAllAdmin<AchievementItem>('achievements'),
         listContactMessagesAdmin(),
@@ -179,6 +187,7 @@ export function AdminPage() {
         notsR,
         offR,
         vidR,
+        simSongsR,
         tmR,
         achR,
         msgsR,
@@ -225,6 +234,12 @@ export function AdminPage() {
           [...vidR.value].sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99))
         );
       } else failedLabels.push('videos');
+
+      if (simSongsR.status === 'fulfilled') {
+        setSimulatorSongs(
+          [...simSongsR.value].sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99))
+        );
+      } else failedLabels.push('simulator songs');
 
       if (tmR.status === 'fulfilled') setTeam(tmR.value);
       else failedLabels.push('team');
@@ -515,6 +530,8 @@ export function AdminPage() {
         { key: 'notices', label: 'Notices', Icon: Bell },
         { key: 'officialThings', label: `Official Things (${officialThings.length})`, Icon: Music },
         { key: 'videos', label: `Videos (${videos.length})`, Icon: Film },
+        { key: 'simulatorSongs', label: `Simulator Songs (${simulatorSongs.length})`, Icon: Music },
+        { key: 'imageHealth', label: 'Image Health', Icon: ShieldAlert },
         { key: 'team', label: 'Team', Icon: Users },
         { key: 'achievements', label: 'Achievements', Icon: Award },
       ],
@@ -711,6 +728,20 @@ export function AdminPage() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setTab('imageHealth')}
+                      className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#7B1E13] hover:bg-[#7B1E13]/10 rounded-md cursor-pointer"
+                    >
+                      Check Image Health
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('simulatorSongs')}
+                      className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#3D1425] hover:bg-[#F3EAD7] rounded-md cursor-pointer"
+                    >
+                      Simulator Songs
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setTab('demoContent')}
                       className="px-3.5 py-2 text-xs font-medium border border-[#7B1E13]/30 text-[#7B1E13] hover:bg-[#7B1E13]/10 rounded-md cursor-pointer"
                     >
@@ -728,6 +759,7 @@ export function AdminPage() {
                   <p>Notices Published: {notices.filter((n) => n.published).length}</p>
                   <p>Official Things: {officialThings.length} ({officialThings.filter((i) => i.published).length} published)</p>
                   <p>Videos: {videos.length} ({videos.filter((v) => v.published).length} published)</p>
+                  <p>Simulator Songs: {simulatorSongs.length} ({simulatorSongs.filter((s) => s.published).length} published)</p>
                   <p>Team Profiles: {team.length}</p>
                   <p>Achievements: {achievements.length}</p>
                   <p>Contact Messages: {messages.length}</p>
@@ -1288,6 +1320,34 @@ export function AdminPage() {
                 { key: 'featured', label: 'Feature on Homepage Videos Preview', type: 'checkbox' },
                 { key: 'published', label: 'Published (visible on public Videos page)', type: 'checkbox' },
               ]}
+            />
+          ) : null}
+
+          {/* SIMULATOR SONGS */}
+          {tab === 'simulatorSongs' ? (
+            <AdminSimulatorSongsTab
+              songs={simulatorSongs}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
+            />
+          ) : null}
+
+          {/* IMAGE HEALTH & RELIABILITY SCANNER */}
+          {tab === 'imageHealth' ? (
+            <AdminImageHealthTab
+              uid={user.uid}
+              siteContent={siteContent}
+              departments={departments}
+              articles={articles}
+              events={events}
+              galleryAlbums={galleryAlbums}
+              gallery={gallery}
+              officialThings={officialThings}
+              videos={videos}
+              team={team}
+              achievements={achievements}
+              onRefresh={refreshAdminData}
+              onFeedback={showFeedback}
             />
           ) : null}
 

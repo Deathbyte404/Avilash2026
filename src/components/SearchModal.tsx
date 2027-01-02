@@ -14,7 +14,7 @@ interface SearchResult {
 }
 
 export function SearchModal() {
-  const { searchOpen, setSearchOpen, navigate, departments, events, articles, notices, achievements, officialThings, videos, lang } = useApp();
+  const { searchOpen, setSearchOpen, navigate, departments, events, articles, notices, achievements, officialThings, videos, simulatorSongs, lang } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -150,6 +150,39 @@ export function SearchModal() {
       }
     });
 
+    if (
+      'simulator'.includes(q) ||
+      'harmonium'.includes(q) ||
+      'সিমুলেটর'.includes(q) ||
+      'হারমোনিয়াম'.includes(q) ||
+      'sargam'.includes(q) ||
+      'স্বরলিপি'.includes(q)
+    ) {
+      items.push({
+        title: lang === 'bn' ? 'অভিলাষ সিমুলেটর (হারমোনিয়াম)' : 'AVILASH Simulator (Harmonium)',
+        subtitle: lang === 'bn' ? 'ভার্চুয়াল হারমোনিয়াম ও স্বরলিপি অনুশীলন' : 'Interactive virtual harmonium & Sargam practice',
+        category: lang === 'bn' ? 'সিমুলেটর' : 'Simulator',
+        route: '/simulator',
+      });
+    }
+
+    simulatorSongs.forEach((song) => {
+      if (
+        song.titleEn.toLowerCase().includes(q) ||
+        song.titleBn.includes(q) ||
+        song.composerEn.toLowerCase().includes(q) ||
+        song.composerBn.includes(q) ||
+        song.ragaLabel.toLowerCase().includes(q)
+      ) {
+        items.push({
+          title: lang === 'bn' ? song.titleBn : song.titleEn,
+          subtitle: `${lang === 'bn' ? song.composerBn : song.composerEn} · ${song.ragaLabel}`,
+          category: lang === 'bn' ? 'সিমুলেটর গান' : 'Simulator Song',
+          route: '/simulator',
+        });
+      }
+    });
+
     RULEBOOK_CHAPTERS.forEach((ch) => {
       ch.rules.forEach((r) => {
         if (r.textBn.includes(q) || r.textEn.toLowerCase().includes(q)) {
@@ -164,7 +197,7 @@ export function SearchModal() {
     });
 
     return items.slice(0, 14);
-  }, [query, departments, events, articles, notices, achievements, officialThings, videos, lang]);
+  }, [query, departments, events, articles, notices, achievements, officialThings, videos, simulatorSongs, lang]);
 
   if (!searchOpen || typeof document === 'undefined') return null;
 

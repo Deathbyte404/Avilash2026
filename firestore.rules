@@ -339,6 +339,37 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSimulatorSong(data) {
+      return isStr(data.titleEn, 1, 200)
+        && isStr(data.titleBn, 1, 240)
+        && isStr(data.composerEn, 1, 160)
+        && isStr(data.composerBn, 1, 180)
+        && data.category in [
+          'Rabindra Sangeet', 'Nazrul Geeti', 'Baul & Folk',
+          'Raga Practice', 'Alankar & Basics', 'Patriotic & Cultural'
+        ]
+        && isStr(data.ragaId, 1, 60)
+        && isOptStrField(data, 'ragaLabel', 120)
+        && isOptStrField(data, 'taalLabel', 120)
+        && data.tonicMidiOffset is number
+        && data.tonicMidiOffset >= -6 && data.tonicMidiOffset <= 6
+        && data.tempoBpm is number
+        && data.tempoBpm >= 40 && data.tempoBpm <= 200
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced']
+        && data.rightsStatus in ['public_domain', 'authorized', 'needs_authorization']
+        && isOptStrField(data, 'rightsNoteEn', 600)
+        && isOptStrField(data, 'rightsNoteBn', 600)
+        && isOptStrField(data, 'instructionsEn', 1200)
+        && isOptStrField(data, 'instructionsBn', 1200)
+        && isOptStrField(data, 'demoAudioUrl', 1000)
+        && data.lines is list && data.lines.size() <= 60
+        && data.orderIndex is number
+        && isOptBoolField(data, 'featured')
+        && data.published is bool
+        && isOptTimestampField(data, 'createdAt')
+        && data.updatedAt is timestamp;
+    }
+
     // Kept compact intentionally to stay far below Firestore's 1,000-expression runtime limit.
     function isValidSiteContent(data) {
       return data is map
@@ -828,6 +859,42 @@ service cloud.firestore {
         && createdAtUnchanged()
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    // 8d. Simulator Songs (AVILASH Virtual Harmonium Library)
+    match /simulatorSongs/{songId} {
+      allow get: if isValidId(songId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(songId)
+        && isAdmin()
+        && isValidSimulatorSong(incoming())
+        && incoming().keys().hasAll([
+          'titleEn', 'titleBn', 'composerEn', 'composerBn', 'category',
+          'ragaId', 'tonicMidiOffset', 'tempoBpm', 'difficulty',
+          'rightsStatus', 'lines', 'orderIndex', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'titleEn', 'titleBn', 'composerEn', 'composerBn', 'category',
+          'ragaId', 'ragaLabel', 'taalLabel', 'tonicMidiOffset', 'tempoBpm',
+          'difficulty', 'rightsStatus', 'rightsNoteEn', 'rightsNoteBn',
+          'instructionsEn', 'instructionsBn', 'demoAudioUrl', 'lines',
+          'orderIndex', 'featured', 'published', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(songId)
+        && isAdmin()
+        && isValidSimulatorSong(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleBn', 'composerEn', 'composerBn', 'category',
+          'ragaId', 'ragaLabel', 'taalLabel', 'tonicMidiOffset', 'tempoBpm',
+          'difficulty', 'rightsStatus', 'rightsNoteEn', 'rightsNoteBn',
+          'instructionsEn', 'instructionsBn', 'demoAudioUrl', 'lines',
+          'orderIndex', 'featured', 'published', 'updatedAt'
+        ])
+        && createdAtUnchanged()
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(songId) && isAdmin();
     }
 
     // 9. Editable Website Content (CMS Singleton)

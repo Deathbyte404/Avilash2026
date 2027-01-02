@@ -186,7 +186,8 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
     for (const f of fields) {
       const val = working[f.key];
       if ((f.type === 'image' || f.type === 'file') && typeof val === 'string') {
-        const check = validateImageUrlValue(val);
+        const origVal = editingItem && typeof editingItem[f.key] === 'string' ? (editingItem[f.key] as string) : undefined;
+        const check = validateImageUrlValue(val, { allowLegacyUnchanged: origVal });
         if (!check.valid) {
           setFormError(`"${f.label}": ${check.error}`);
           return;
@@ -202,7 +203,9 @@ export function AdminContentCrudTab<T extends { id: string } & Record<string, un
       }
       if (f.type === 'multiImage') {
         const list = normalizeImageUrlEntries(val);
-        const urlErr = findInvalidImageUrlError(list, f.label);
+        const origList = editingItem ? normalizeImageUrlEntries(editingItem[f.key]) : [];
+        const legacySet = new Set(origList.map((it) => (it.url || '').trim()).filter(Boolean));
+        const urlErr = findInvalidImageUrlError(list, f.label, legacySet);
         if (urlErr) {
           setFormError(urlErr);
           return;

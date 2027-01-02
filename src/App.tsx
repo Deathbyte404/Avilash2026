@@ -18,6 +18,10 @@ import { JoinPage } from './pages/JoinPage';
 import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
+const SimulatorPage = React.lazy(() =>
+  import('./pages/SimulatorPage').then((mod) => ({ default: mod.SimulatorPage }))
+);
+
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { hasError: boolean }
@@ -70,6 +74,20 @@ function AppShell() {
         return <ActivitiesPage />;
       case '/departments':
         return <DepartmentsPage />;
+      case '/simulator':
+        return (
+          <React.Suspense
+            fallback={
+              <div className="min-h-[60vh] flex items-center justify-center px-6 py-20 text-center">
+                <p className="font-serif-display text-lg text-[#641E32]">
+                  {lang === 'bn' ? 'অভিলাষ সিমুলেটর প্রস্তুত হচ্ছে...' : 'Loading AVILASH Simulator...'}
+                </p>
+              </div>
+            }
+          >
+            <SimulatorPage />
+          </React.Suspense>
+        );
       case '/events':
         return <EventsPage />;
       case '/articles':

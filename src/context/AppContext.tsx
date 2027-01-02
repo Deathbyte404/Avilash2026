@@ -13,6 +13,7 @@ import {
   fetchPublishedGalleryAlbums,
   fetchPublishedNotices,
   fetchPublishedOfficialThings,
+  fetchPublishedSimulatorSongs,
   fetchPublishedTeam,
   fetchPublishedVideos,
   fetchSiteContentWithStatus,
@@ -38,6 +39,7 @@ import type {
   NoticeItem,
   OfficialThingItem,
   PageRoute,
+  SimulatorSong,
   SiteContent,
   TeamProfile,
   VideoItem,
@@ -48,6 +50,7 @@ const VALID_ROUTES = new Set<string>([
   '/about',
   '/activities',
   '/departments',
+  '/simulator',
   '/events',
   '/articles',
   '/gallery',
@@ -89,6 +92,7 @@ interface AppContextValue {
   achievements: AchievementItem[];
   officialThings: OfficialThingItem[];
   videos: VideoItem[];
+  simulatorSongs: SimulatorSong[];
   heroReady: boolean;
   siteContentLoaded: boolean;
   dataLoading: boolean;
@@ -137,6 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [officialThings, setOfficialThings] = useState<OfficialThingItem[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [simulatorSongs, setSimulatorSongs] = useState<SimulatorSong[]>([]);
   const [heroReady, setHeroReady] = useState<boolean>(false);
   const [siteContentLoaded, setSiteContentLoaded] = useState<boolean>(false);
   const [dataLoading, setDataLoading] = useState(true);
@@ -208,6 +213,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const achPromise = fetchPublishedAchievements().then((ach) => setAchievements(ach));
     const offPromise = fetchPublishedOfficialThings().then((offItems) => setOfficialThings(offItems));
     const vidPromise = fetchPublishedVideos().then((vids) => setVideos(vids));
+    const simSongsPromise = fetchPublishedSimulatorSongs().then((songs) => setSimulatorSongs(songs));
 
     try {
       await Promise.allSettled([
@@ -222,6 +228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         achPromise,
         offPromise,
         vidPromise,
+        simSongsPromise,
       ]);
     } finally {
       setHeroReady(true);
@@ -355,6 +362,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         achievements,
         officialThings,
         videos,
+        simulatorSongs,
         heroReady,
         siteContentLoaded,
         dataLoading,

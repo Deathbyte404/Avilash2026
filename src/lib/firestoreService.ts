@@ -40,6 +40,7 @@ import {
   INITIAL_SAMPLE_NOTICES,
   INITIAL_TEAM_PLACEHOLDERS,
 } from '../data/seedData';
+import { SEED_SIMULATOR_SONGS } from '../data/simulatorSeedSongs';
 import type {
   AchievementItem,
   AdminUser,
@@ -56,6 +57,7 @@ import type {
   MembershipApplication,
   NoticeItem,
   OfficialThingItem,
+  SimulatorSong,
   SiteContent,
   TeamProfile,
   VideoItem,
@@ -239,6 +241,21 @@ export async function fetchPublishedVideos(): Promise<VideoItem[]> {
     return items.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
   } catch (error) {
     console.warn('Videos fallback:', error);
+    return [];
+  }
+}
+
+export async function fetchPublishedSimulatorSongs(): Promise<SimulatorSong[]> {
+  try {
+    const q = query(collection(db, 'simulatorSongs'), where('published', '==', true), limit(80));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<SimulatorSong, 'id'>),
+    }));
+    return items.sort((a, b) => (a.orderIndex ?? 99) - (b.orderIndex ?? 99));
+  } catch (error) {
+    console.warn('Simulator songs fallback:', error);
     return [];
   }
 }
@@ -1570,5 +1587,21 @@ export async function seedInitialContentToFirestore(uid: string): Promise<void> 
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'batch-seed');
+  }
+}
+
+export async function seedSimulatorSongsToFirestore(): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    await Promise.all(
+      SEED_SIMULATOR_SONGS.map((song, idx) =>
+        writeSeedDocPreservingCreatedAt(batch, 'simulatorSongs', `seed-song-${idx + 1}`, {
+          ...song,
+        })
+      )
+    );
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'batch-seed-simulator-songs');
   }
 }

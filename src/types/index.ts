@@ -5,6 +5,7 @@ export type PageRoute =
   | '/about'
   | '/activities'
   | '/departments'
+  | '/simulator'
   | '/events'
   | '/articles'
   | '/gallery'
@@ -505,3 +506,48 @@ export interface Department {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type SimulatorSongCategory =
+  | 'Rabindra Sangeet'
+  | 'Nazrul Geeti'
+  | 'Baul & Folk'
+  | 'Raga Practice'
+  | 'Alankar & Basics'
+  | 'Patriotic & Cultural';
+
+export type SimulatorRightsStatus = 'public_domain' | 'authorized' | 'needs_authorization';
+
+export interface SimulatorSongLine {
+  labelEn?: string;
+  labelBn?: string;
+  lyrics?: string;
+  notation: string;
+}
+
+export interface SimulatorSong {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  composerEn: string;
+  composerBn: string;
+  category: SimulatorSongCategory;
+  ragaId: string;
+  ragaLabel: string;
+  taalLabel?: string;
+  tonicMidiOffset: number;
+  tempoBpm: number;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  rightsStatus: SimulatorRightsStatus;
+  rightsNoteEn?: string;
+  rightsNoteBn?: string;
+  instructionsEn?: string;
+  instructionsBn?: string;
+  demoAudioUrl?: string;
+  lines: SimulatorSongLine[];
+  orderIndex: number;
+  featured?: boolean;
+  published: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+

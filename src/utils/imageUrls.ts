@@ -94,7 +94,317 @@ export function moveImageUrlEntry(
   return next;
 }
 
-export function validateImageUrlValue(url: string): { valid: boolean; error?: string } {
+export interface ImageUrlStabilityResult {
+  stable: boolean;
+  isTemporary: boolean;
+  isBlobOrData: boolean;
+  isViewerPage: boolean;
+  provider: string;
+  severity: 'ok' | 'warning' | 'error';
+  reason?: string;
+  suggestion?: string;
+}
+
+export const PERMANENT_IMAGE_HOST_GUIDES: Array<{
+  name: string;
+  url: string;
+  note: string;
+}> = [
+  {
+    name: 'Cloudinary (Free tier)',
+    url: 'https://cloudinary.com',
+    note: 'Permanent res.cloudinary.com links with fast global CDN and no expiry tokens.',
+  },
+  {
+    name: 'Postimages (Free)',
+    url: 'https://postimages.org',
+    note: 'Upload and copy the "Direct link" starting with https://i.postimg.cc/...',
+  },
+  {
+    name: 'ImgBB (Free)',
+    url: 'https://imgbb.com',
+    note: 'Upload and choose "Direct links" (https://i.ibb.co/...).',
+  },
+  {
+    name: 'GitHub / jsDelivr (Free)',
+    url: 'https://www.jsdelivr.com',
+    note: 'Store images in a public repo and use raw.githubusercontent.com or cdn.jsdelivr.net.',
+  },
+];
+
+const EXPIRING_HOST_RULES: Array<{
+  test: (host: string, pathname: string) => boolean;
+  provider: string;
+  reason: string;
+}> = [
+  {
+    test: (h) => h === 'cdn.discordapp.com' || h === 'media.discordapp.net' || h.endsWith('.discordapp.net') || (h.endsWith('discord.com') && true),
+    provider: 'Discord CDN',
+    reason: 'Discord attachment URLs include expiring signatures and break after 1–2 days.',
+  },
+  {
+    test: (h) => h.endsWith('.fbcdn.net') || h === 'fbcdn.net',
+    provider: 'Facebook / Meta CDN',
+    reason: 'Facebook CDN URLs expire automatically and stop loading after a short time.',
+  },
+  {
+    test: (h) => h.endsWith('.cdninstagram.com') || h === 'cdninstagram.com',
+    provider: 'Instagram CDN',
+    reason: 'Instagram image URLs use short-lived signed tokens that expire quickly.',
+  },
+  {
+    test: (h) => h.endsWith('.whatsapp.net') || h === 'whatsapp.net',
+    provider: 'WhatsApp Media CDN',
+    reason: 'WhatsApp media links expire rapidly and cannot host permanent website images.',
+  },
+  {
+    test: (h) =>
+      h === 'tmpfiles.org' ||
+      h.endsWith('.tmpfiles.org') ||
+      h === 'litterbox.catbox.moe' ||
+      h === '0x0.st' ||
+      h === 'file.io' ||
+      h === 'transfer.sh',
+    provider: 'Temporary File Host',
+    reason: 'This service deletes uploaded files automatically after a short retention window.',
+  },
+];
+
+const PERMANENT_HOST_LABELS: Array<{ match: (h: string) => boolean; name: string }> = [
+  { match: (h) => h === 'res.cloudinary.com', name: 'Cloudinary' },
+  { match: (h) => h === 'i.postimg.cc', name: 'Postimages' },
+  { match: (h) => h === 'i.ibb.co' || h === 'i.ibb.co.com', name: 'ImgBB' },
+  { match: (h) => h === 'raw.githubusercontent.com' || h === 'cdn.jsdelivr.net', name: 'GitHub / jsDelivr' },
+  { match: (h) => h === 'i.imgur.com', name: 'Imgur Direct' },
+  { match: (h) => h === 'images.ctfassets.net', name: 'Contentful' },
+  { match: (h) => h === 'upload.wikimedia.org', name: 'Wikimedia' },
+];
+
+/**
+ * Inspects an image URL to determine whether it is permanent, temporary/expiring,
+ * session-bound (blob/data), or a non-direct HTML viewer page.
+ */
+export function inspectImageUrlStability(url: string | undefined | null): ImageUrlStabilityResult {
+  const trimmed = (url || '').trim();
+  if (!trimmed) {
+    return {
+      stable: true,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: '',
+      severity: 'ok',
+    };
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (/^(blob:|data:|file:|filesystem:)/.test(lower)) {
+    return {
+      stable: false,
+      isTemporary: true,
+      isBlobOrData: true,
+      isViewerPage: false,
+      provider: 'Local Browser Memory',
+      severity: 'error',
+      reason: 'Temporary browser blob/data/local file links cannot be stored permanently for visitors.',
+      suggestion: 'Upload the image to a permanent host (Cloudinary, Postimages, or ImgBB) and paste its https:// direct URL.',
+    };
+  }
+
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return {
+      stable: true,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: 'Built-in Site Asset',
+      severity: 'ok',
+    };
+  }
+
+  if (trimmed.length > MAX_IMAGE_URL_LENGTH) {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: 'Invalid',
+      severity: 'error',
+      reason: `URL is too long (maximum ${MAX_IMAGE_URL_LENGTH} characters).`,
+    };
+  }
+
+  if (!isValidSafeUrl(trimmed)) {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: 'Invalid',
+      severity: 'error',
+      reason: 'Enter a valid image URL starting with https://, http://, or /',
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: 'Invalid',
+      severity: 'error',
+      reason: 'URL could not be parsed.',
+    };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const pathname = parsed.pathname.toLowerCase();
+  const params = parsed.searchParams;
+
+  if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0') {
+    return {
+      stable: false,
+      isTemporary: true,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: 'Localhost',
+      severity: 'error',
+      reason: 'Localhost URLs only work on your own computer and break for public visitors.',
+    };
+  }
+
+  for (const rule of EXPIRING_HOST_RULES) {
+    if (rule.test(host, pathname)) {
+      if (host.endsWith('discord.com') && !pathname.startsWith('/attachments/')) {
+        continue;
+      }
+      return {
+        stable: false,
+        isTemporary: true,
+        isBlobOrData: false,
+        isViewerPage: false,
+        provider: rule.provider,
+        severity: 'error',
+        reason: rule.reason,
+        suggestion: 'Save the image to Cloudinary, Postimages (i.postimg.cc), or ImgBB (i.ibb.co) for a permanent link that never expires.',
+      };
+    }
+  }
+
+  // Detect common expiring signed URL query signatures across cloud providers
+  const hasDiscordSig = params.has('ex') && params.has('is') && params.has('hm');
+  const hasMetaSig = params.has('oe') && params.has('oh');
+  const hasAwsOrGcsSig =
+    params.has('X-Amz-Signature') ||
+    params.has('x-amz-signature') ||
+    params.has('X-Amz-Expires') ||
+    params.has('X-Goog-Signature') ||
+    params.has('X-Goog-Expires') ||
+    (params.has('Signature') && params.has('Expires')) ||
+    (params.has('se') && params.has('sig'));
+
+  if (hasDiscordSig || hasMetaSig || hasAwsOrGcsSig) {
+    return {
+      stable: false,
+      isTemporary: true,
+      isBlobOrData: false,
+      isViewerPage: false,
+      provider: 'Signed / Expiring URL',
+      severity: 'error',
+      reason: 'This URL contains temporary expiration tokens and will stop loading after a short period.',
+      suggestion: 'Use a permanent public direct URL without expiration parameters (e.g., Cloudinary, Postimages, ImgBB).',
+    };
+  }
+
+  // Detect common non-direct HTML viewer pages
+  if (host === 'postimg.cc' && pathname.length > 1) {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: true,
+      provider: 'Postimages Viewer Page',
+      severity: 'error',
+      reason: 'This is a Postimages webpage link, not the direct image file.',
+      suggestion: 'Copy the "Direct link" from Postimages that starts with https://i.postimg.cc/...',
+    };
+  }
+  if (host === 'ibb.co' && pathname.length > 1) {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: true,
+      provider: 'ImgBB Viewer Page',
+      severity: 'error',
+      reason: 'This is an ImgBB webpage link, not the direct image file.',
+      suggestion: 'Copy the "Direct link" from ImgBB that starts with https://i.ibb.co/...',
+    };
+  }
+  if ((host === 'imgur.com' || host === 'www.imgur.com') && pathname.length > 1) {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: true,
+      provider: 'Imgur Viewer Page',
+      severity: 'error',
+      reason: 'This is an Imgur webpage link, not a direct image file.',
+      suggestion: 'Use the direct image URL starting with https://i.imgur.com/... ending in .jpg/.png/.webp.',
+    };
+  }
+  if (host === 'drive.google.com' && pathname.includes('/file/d/')) {
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: true,
+      provider: 'Google Drive Viewer',
+      severity: 'error',
+      reason: 'Google Drive share links are HTML viewer pages and are unreliable for direct website images.',
+      suggestion: 'Upload to Cloudinary, Postimages (i.postimg.cc), or ImgBB (i.ibb.co) instead.',
+    };
+  }
+  if (host === 'github.com' && pathname.includes('/blob/')) {
+    const rawSuggestion = trimmed
+      .replace(/^https?:\/\/github\.com\//i, 'https://raw.githubusercontent.com/')
+      .replace('/blob/', '/');
+    return {
+      stable: false,
+      isTemporary: false,
+      isBlobOrData: false,
+      isViewerPage: true,
+      provider: 'GitHub File Page',
+      severity: 'error',
+      reason: 'This GitHub link opens a webpage instead of the raw image file.',
+      suggestion: `Use the raw image link instead: ${rawSuggestion}`,
+    };
+  }
+
+  const knownPermanent = PERMANENT_HOST_LABELS.find((p) => p.match(host));
+  return {
+    stable: true,
+    isTemporary: false,
+    isBlobOrData: false,
+    isViewerPage: false,
+    provider: knownPermanent ? knownPermanent.name : host,
+    severity: 'ok',
+  };
+}
+
+/**
+ * Validates an image URL for Admin saving.
+ * When `legacyUnchangedUrl` matches the trimmed URL, existing legacy links remain editable
+ * alongside text updates (while still surfaced as warnings in Image Health).
+ */
+export function validateImageUrlValue(
+  url: string,
+  options?: { allowLegacyUnchanged?: string }
+): { valid: boolean; error?: string; stability?: ImageUrlStabilityResult } {
   const trimmed = (url || '').trim();
   if (!trimmed) return { valid: true };
   if (trimmed.length > MAX_IMAGE_URL_LENGTH) {
@@ -109,15 +419,64 @@ export function validateImageUrlValue(url: string): { valid: boolean; error?: st
       error: 'Enter a valid image URL starting with https://, http://, or /',
     };
   }
-  return { valid: true };
+  const stability = inspectImageUrlStability(trimmed);
+  if (!stability.stable) {
+    const legacy = (options?.allowLegacyUnchanged || '').trim();
+    if (legacy && legacy === trimmed && !stability.isBlobOrData && !stability.isViewerPage) {
+      return { valid: true, stability };
+    }
+    const hint = stability.suggestion ? ` ${stability.suggestion}` : '';
+    return {
+      valid: false,
+      error: `${stability.reason || 'Temporary or unsupported image URL.'}${hint}`,
+      stability,
+    };
+  }
+  return { valid: true, stability };
+}
+
+/**
+ * Verifies in the browser whether an image URL actually loads as an image without failing.
+ * Uses Image() probe (works cross-origin even when fetch() is blocked by CORS).
+ */
+export function verifyImageUrlReachable(
+  url: string,
+  timeoutMs = 8000
+): Promise<{ reachable: boolean; width?: number; height?: number; error?: string }> {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return Promise.resolve({ reachable: false, error: 'Empty URL' });
+  if (typeof Image === 'undefined') return Promise.resolve({ reachable: true });
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const finish = (result: { reachable: boolean; width?: number; height?: number; error?: string }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(result);
+    };
+    const timer = window.setTimeout(() => {
+      finish({ reachable: false, error: 'Timed out while loading image.' });
+    }, timeoutMs);
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => finish({ reachable: true, width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => finish({ reachable: false, error: 'Image failed to load (404, expired, or blocked).' });
+    img.src = trimmed;
+  });
 }
 
 export function findInvalidImageUrlError(
   items: ImageUrlEntry[],
-  fieldLabel = 'Images'
+  fieldLabel = 'Images',
+  legacyAllowedUrls?: Set<string>
 ): string | null {
   for (let i = 0; i < items.length; i++) {
-    const check = validateImageUrlValue(items[i].url);
+    const trimmed = (items[i].url || '').trim();
+    const allowLegacy = legacyAllowedUrls && legacyAllowedUrls.has(trimmed) ? trimmed : undefined;
+    const check = validateImageUrlValue(items[i].url, { allowLegacyUnchanged: allowLegacy });
     if (!check.valid) {
       return `${fieldLabel} — Image ${i + 1}: ${check.error}`;
     }
